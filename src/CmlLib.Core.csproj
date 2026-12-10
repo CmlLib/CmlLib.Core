@@ -31,8 +31,8 @@
 		<PackageReference Include="CmlLib.Core.Commons" Version="4.0.0" />
 		<PackageReference Include="LZMA-SDK" Version="22.1.1" />
 		<PackageReference Include="SharpZipLib" Version="1.4.2" />
-		<PackageReference Include="System.Text.Json" Version="10.0.13" />
-		<PackageReference Include="System.Threading.Tasks.Dataflow" Version="10.0.13" />
+		<PackageReference Include="System.Text.Json" Version="10.0.16" />
+		<PackageReference Include="System.Threading.Tasks.Dataflow" Version="10.0.16" />
 	</ItemGroup>
 
     <ItemGroup>
@@ -43,13 +43,24 @@
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="TunnelVisionLabs.ReferenceAssemblyAnnotator" Version="1.0.0-alpha.160" PrivateAssets="all" />
-        <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[5.0.0]" />
-        <PackageReference Include="IsExternalInit" Version="1.0.3">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
     </ItemGroup>
+
+    <PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+        <PolySharpIncludeGeneratedTypes>System.Runtime.CompilerServices.IsExternalInit</PolySharpIncludeGeneratedTypes>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+        <PackageReference Include="ICSharpCode.ReferenceAssemblyAnnotator" Version="2.0.0-preview.7" PrivateAssets="all" />
+        <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[10.0.0]" />
+        <PackageReference Include="PolySharp" Version="1.17.1" PrivateAssets="all" />
+    </ItemGroup>
+
+    <Target Name="SetVersionedAnnotationOutputPath" BeforeTargets="ResolveOutputReferenceAssemblies"
+            Condition="'$(TargetFramework)' == 'netstandard2.0' and '$(AnnotatedReferenceAssemblyOutputPath)' == ''">
+        <PropertyGroup>
+            <AnnotatedReferenceAssemblyOutputPath>$(IntermediateOutputPath)annotated/$(AnnotatedReferenceAssemblyVersion)/</AnnotatedReferenceAssemblyOutputPath>
+        </PropertyGroup>
+    </Target>
 
     <ItemGroup>
         <None Include="../icon.png" Pack="true" Visible="false" PackagePath="" />
