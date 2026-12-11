@@ -93,17 +93,8 @@ process.Start();
 
 ## Building from source
 
-When updating the `Microsoft.NETCore.App.Ref` reference pack, including the
-upgrade from `[5.0.0]` to `[10.0.0]`, perform a clean build by deleting
-`src/bin` and `src/obj` before rebuilding. This regenerates the nullable
-annotations used by the `netstandard2.0` target. `dotnet clean` alone can
-leave previously generated annotation files in `obj`.
-
-From the repository root, run:
-
-```sh
-dotnet build CmlLib.Core.slnx -c Release
-```
+When updating the `Microsoft.NETCore.App.Ref` version, delete `src/bin` and `src/obj` before rebuilding.
+This refreshes the cached nullable annotations used by the `netstandard2.0` target.
 
 ## Documentation
 
