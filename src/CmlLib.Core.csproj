@@ -54,13 +54,6 @@
         <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[10.0.0]" />
     </ItemGroup>
 
-    <Target Name="SetVersionedAnnotationOutputPath" BeforeTargets="ResolveOutputReferenceAssemblies"
-            Condition="'$(TargetFramework)' == 'netstandard2.0' and '$(AnnotatedReferenceAssemblyOutputPath)' == ''">
-        <PropertyGroup>
-            <AnnotatedReferenceAssemblyOutputPath>$(IntermediateOutputPath)annotated/$(AnnotatedReferenceAssemblyVersion)/</AnnotatedReferenceAssemblyOutputPath>
-        </PropertyGroup>
-    </Target>
-
     <ItemGroup>
         <None Include="../icon.png" Pack="true" Visible="false" PackagePath="" />
         <None Include="../README.md" Pack="true" Visible="false" PackagePath="" />
