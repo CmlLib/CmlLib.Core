@@ -91,6 +91,11 @@ var process = await launcher.BuildProcessAsync("1.20.4", new MLaunchOption
 process.Start();
 ```
 
+## Building from source
+
+When updating the `Microsoft.NETCore.App.Ref` version, delete `src/bin` and `src/obj` before rebuilding.
+This refreshes the cached nullable annotations used by the `netstandard2.0` target.
+
 ## Documentation
 
 **[Official documentation](https://cmllib.github.io/CmlLib.Core-wiki/en/)**
