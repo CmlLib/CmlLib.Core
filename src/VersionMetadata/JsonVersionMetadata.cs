@@ -9,7 +9,7 @@ namespace CmlLib.Core.VersionMetadata;
 /// </summary>
 public abstract class JsonVersionMetadata : IVersionMetadata
 {
-    private readonly string? _manifestSha1;
+    private protected string? ManifestSha1 { get; init; }
 
     public JsonVersionMetadata(JsonVersionMetadataModel model)
     {
@@ -19,9 +19,6 @@ public abstract class JsonVersionMetadata : IVersionMetadata
             Name = model.Name;
         else
             throw new ArgumentNullException(nameof(model.Id));
-
-        if (this is MojangVersionMetadata)
-            _manifestSha1 = model.Sha1;
 
         Type = model.Type;
         ReleaseTime = model.ReleaseTime;
@@ -71,7 +68,7 @@ public abstract class JsonVersionMetadata : IVersionMetadata
 
     public async Task<IVersion> GetAndSaveVersionAsync(MinecraftPath path, CancellationToken cancellationToken = default)
     {
-        if (!string.IsNullOrEmpty(_manifestSha1))
+        if (!string.IsNullOrEmpty(ManifestSha1))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var file = path.GetVersionJsonPath(Name);
@@ -80,7 +77,7 @@ public abstract class JsonVersionMetadata : IVersionMetadata
                 using var cached = File.OpenRead(file);
                 using var sha1 = SHA1.Create();
                 var digest = BitConverter.ToString(sha1.ComputeHash(cached)).Replace("-", "");
-                if (digest.Equals(_manifestSha1, StringComparison.OrdinalIgnoreCase))
+                if (digest.Equals(ManifestSha1, StringComparison.OrdinalIgnoreCase))
                 {
                     cached.Position = 0;
                     return JsonVersionParser.ParseFromJsonStream(cached, new JsonVersionParserOptions());

@@ -10,3 +10,8 @@ All four cases passed on .NET 10 Linux after the fix. A matching file required
 one request total. Modified content, a different root, and absent SHA-1 required
 a second request. The tests use a fake endpoint and exercise the collection
 without installing or launching Minecraft.
+
+The initial implementation checked the concrete provider type in the base
+constructor. To remove that dependency, only MojangVersionMetadata sets the
+private protected init property for the manifest digest. Other providers
+remain opted out. All four ProfileReuseTests passed again after this change.
