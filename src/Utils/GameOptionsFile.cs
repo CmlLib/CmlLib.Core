@@ -41,7 +41,10 @@ public class GameOptionsFile
         if (separatorIndex < 0)
             return new(line, null);
 
-        return new(line.Substring(0, separatorIndex), line.Substring(separatorIndex + 1));
+        var key = line.Substring(0, separatorIndex);
+        var value = line.Substring(separatorIndex + 1);
+
+        return new(key, value);
     }
 
     public string? this[string key] => GetRawValue(key);
