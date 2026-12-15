@@ -101,7 +101,7 @@ public class MojangJsonVersionLoaderV2 : IVersionLoader
 
             IOUtil.CreateParentDirectory(_localManifestPath);
             var saveTo = File.Create(_localManifestPath);
-            return new PipedStream(resStream, saveTo, writeToEndOnClose: true);
+            return new PipedStream(resStream, saveTo);
         }
         catch (HttpRequestException)
         {

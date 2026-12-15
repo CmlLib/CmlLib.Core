@@ -3,7 +3,6 @@ using CmlLib.Core.Internals;
 using CmlLib.Core.Rules;
 using CmlLib.Core.Tasks;
 using CmlLib.Core.Version;
-using System.Diagnostics;
 using System.Text.Json;
 
 namespace CmlLib.Core.FileExtractors;
@@ -25,7 +24,7 @@ public class AssetFileExtractor : IFileExtractor
         RulesEvaluatorContext rulesContext,
         CancellationToken cancellationToken)
     {
-        var assetIndex = await loadAssetIndex(path, version.AssetIndex);
+        var assetIndex = await loadAssetIndex(path, version.AssetIndex, cancellationToken);
         if (assetIndex == null)
             return Enumerable.Empty<GameFile>();
 
@@ -36,39 +35,31 @@ public class AssetFileExtractor : IFileExtractor
             dispose: true);
     }
 
-    private async ValueTask<IAssetIndex?> loadAssetIndex(MinecraftPath path, MFileMetadata? assets)
+    private async ValueTask<IAssetIndex?> loadAssetIndex(
+        MinecraftPath path, MFileMetadata? assets, CancellationToken cancellationToken)
     {
         if (assets == null ||
             string.IsNullOrEmpty(assets?.Id))
             return null;
 
-        using var assetIndexStream = await createAssetIndexStream(path, assets);
-        if (assetIndexStream == null)
-            return null;
-
-        var assetIndexJson = await JsonDocument.ParseAsync(assetIndexStream);
-        return new JsonAssetIndex(assets.Id, assetIndexJson);
-    }
-
-    private async ValueTask<Stream?> createAssetIndexStream(MinecraftPath path, MFileMetadata assets)
-    {
-        Debug.Assert(!string.IsNullOrEmpty(assets.Id));
-
         var indexFilePath = path.GetIndexFilePath(assets.Id);
         if (IOUtil.CheckFileValidation(indexFilePath, assets.Sha1))
         {
-            return File.Open(indexFilePath, FileMode.Open);
+            using var local = File.OpenRead(indexFilePath);
+            return new JsonAssetIndex(assets.Id, await JsonDocument.ParseAsync(local, cancellationToken: cancellationToken));
         }
-        else
-        {
-            if (string.IsNullOrEmpty(assets.Url))
-                return null;
 
-            IOUtil.CreateParentDirectory(indexFilePath);
-            var httpStream = await httpClient.GetStreamAsync(assets.Url);
-            var fileStream = File.Create(indexFilePath);
-            return new PipedStream(httpStream, fileStream, writeToEndOnClose: true);
-        }
+        if (string.IsNullOrEmpty(assets.Url))
+            return null;
+
+        IOUtil.CreateParentDirectory(indexFilePath);
+        using var response = await httpClient.GetAsync(
+            assets.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var stream = await response.Content.ReadAsStreamAsync();
+        using var piped = new PipedStream(stream, File.Create(indexFilePath));
+        var json = await JsonDocument.ParseAsync(piped, cancellationToken: cancellationToken);
+        return new JsonAssetIndex(assets.Id, json);
     }
 
     public static class Extractor

@@ -4,13 +4,11 @@ internal class PipedStream : Stream, IDisposable
 {
     private readonly Stream _source;
     private readonly Stream _writer;
-    private readonly bool _writeToEndOnClose;
 
-    public PipedStream(Stream source, Stream writer, bool writeToEndOnClose)
+    public PipedStream(Stream source, Stream writer)
     {
         _source = source;
         _writer = writer;
-        _writeToEndOnClose = writeToEndOnClose;
     }
 
     public override bool CanRead => _source.CanRead;
@@ -36,6 +34,15 @@ internal class PipedStream : Stream, IDisposable
         return read;
     }
 
+    public override async Task<int> ReadAsync(
+        byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        var read = await _source.ReadAsync(buffer, offset, count, cancellationToken).ConfigureAwait(false);
+        if (read > 0)
+            await _writer.WriteAsync(buffer, offset, read, cancellationToken).ConfigureAwait(false);
+        return read;
+    }
+
     public override long Seek(long offset, SeekOrigin origin)
     {
         throw new InvalidOperationException();
@@ -55,13 +62,14 @@ internal class PipedStream : Stream, IDisposable
     {
         if (disposing)
         {
-            if (_writeToEndOnClose)
+            try
             {
-                _source.CopyTo(_writer);
+                _source.Dispose();
             }
-
-            _source.Dispose();
-            _writer.Dispose();
+            finally
+            {
+                _writer.Dispose();
+            }
         }
         base.Dispose(disposing);
     }
