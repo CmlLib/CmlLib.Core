@@ -19,7 +19,8 @@ public class FileCopyTask : IUpdateTask
         cancellationToken.ThrowIfCancellationRequested();
 
         var desFile = new FileInfo(DestinationPath);
-        if (!desFile.Exists || orgFile.Length != desFile.Length)
+        if (!desFile.Exists || orgFile.Length != desFile.Length ||
+            !IOUtil.CheckFileValidation(desFile.FullName, file.Hash ?? IOUtil.ComputeFileSHA1(orgFile.FullName)))
         {
             IOUtil.CreateParentDirectory(DestinationPath);
             orgFile.CopyTo(desFile.FullName, true);
