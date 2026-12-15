@@ -139,10 +139,12 @@ namespace CmlLibWinFormSample
                     },
                     IsDemo = cbDemo.Checked,
                     FullScreen = cbFullscreen.Checked,
-                    JvmArgumentOverrides = new[] { MArgument.FromCommandLine(txtJVMArgumentOverrides.Text) },
                     ExtraJvmArguments = new[] { MArgument.FromCommandLine(txtExtraJVMArguments.Text) },
                     ExtraGameArguments = new[] { MArgument.FromCommandLine(txtExtraGameArguments.Text) },
                 };
+
+                if (!string.IsNullOrWhiteSpace(txtJVMArgumentOverrides.Text))
+                    launchOption.JvmArgumentOverrides = new[] { MArgument.FromCommandLine(txtJVMArgumentOverrides.Text) };
 
                 if (!cbJavaUseDefault.Checked)
                     launchOption.JavaPath = txtJava.Text;
