@@ -2,10 +2,8 @@
 
 The supplied directory may already contain numbered files. Each setup and cleanup
 cycle uses a unique child directory for generation, extraction, and deletion.
-The test project links the helper source to avoid a dependency on BenchmarkDotNet.
 
-The focused test failed before the fix because extraction included the marker.
-After the fix, two runs shared an isolated parent safely. Cleaning one left the
-other intact, and both the marker and the original `0.dat` retained their contents.
-
-`dotnet test --project test --filter-class CmlLib.Core.Test.RandomFileExtractorTests` passed (1 test).
+A local check ran two instances under the same parent. Before the fix,
+extraction included an unrelated marker file. After the fix, cleaning up
+one instance left the other intact. The marker and a pre-existing `0.dat`
+kept their original contents. The benchmark stays outside the library test project.
