@@ -29,7 +29,13 @@ public class LoaderProfileTests
             var path = new MinecraftPath(directory.FullName);
             var parent = path.GetVersionJsonPath("game");
             Directory.CreateDirectory(Path.GetDirectoryName(parent)!);
-            await File.WriteAllTextAsync(parent, """{"id":"game","jar":"client"}""", token);
+            await File.WriteAllTextAsync(parent, """
+                {
+                    "id": "game",
+                    "downloads": {"client": {"url": "https://example.test/game.jar"}},
+                    "jar": "client"
+                }
+                """, token);
 
             using var client = new HttpClient(new ProfileHandler());
             Func<string, Task<string>> install = loader switch
