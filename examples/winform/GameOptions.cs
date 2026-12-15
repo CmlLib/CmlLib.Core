@@ -60,7 +60,7 @@ namespace CmlLibWinFormSample
                 return;
 
             var key = listView1.SelectedItems[0].Text;
-            OpenPanel(key, optionFile.GetRawValue(key) ?? string.Empty, false);
+            OpenPanel(key, optionFile.GetRawString(key) ?? string.Empty, false);
         }
 
         private void btnSave_Click(object sender, EventArgs e)

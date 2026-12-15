@@ -40,19 +40,19 @@ public class GameOptionsFileTests
 
             var expected = Encoding.UTF8.GetBytes($"skin:{value}{Environment.NewLine}");
             Assert.Equal(expected, File.ReadAllBytes(path));
-            Assert.Equal(value, GameOptionsFile.ReadFrom(path).GetRawValue("skin"));
+            Assert.Equal(value, GameOptionsFile.ReadFrom(path).GetRawString("skin"));
         });
     }
 
     [Fact]
-    public void GetValueAsJsonStringDecodesEscapesWithoutChangingRawValue()
+    public void GetStringAsJsonStringDecodesEscapesWithoutChangingRawValue()
     {
         const string raw = "\"USB A\\u0026B \\\"DAC\\\"\"";
         var file = new GameOptionsFile();
         file.SetRawValue("soundDevice", raw);
 
-        Assert.Equal("USB A&B \"DAC\"", file.GetValueAsJsonString("soundDevice"));
-        Assert.Equal(raw, file.GetRawValue("soundDevice"));
+        Assert.Equal("USB A&B \"DAC\"", file.GetStringAsJsonString("soundDevice"));
+        Assert.Equal(raw, file.GetRawString("soundDevice"));
     }
 
     [Theory]
@@ -64,17 +64,66 @@ public class GameOptionsFileTests
         var file = new GameOptionsFile();
         file.SetJsonString("soundDevice", value);
 
-        Assert.StartsWith("\"", file.GetRawValue("soundDevice"));
-        Assert.Equal(value, file.GetValueAsJsonString("soundDevice"));
+        Assert.StartsWith("\"", file.GetRawString("soundDevice"));
+        Assert.Equal(value, file.GetStringAsJsonString("soundDevice"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("USB Audio")]
+    public void GetStringAsJsonStringRejectsInvalidJson(string raw)
+    {
+        var file = new GameOptionsFile();
+        file.SetRawValue("soundDevice", raw);
+
+        Assert.ThrowsAny<JsonException>(() => file.GetStringAsJsonString("soundDevice"));
     }
 
     [Fact]
-    public void GetValueAsJsonStringRejectsUnquotedText()
+    public void GetStringArrayPreservesCommasQuotesAndBackslashes()
     {
         var file = new GameOptionsFile();
-        file.SetRawValue("soundDevice", "USB Audio");
+        string[] packs = ["file/a,b.zip", "file/\"quoted\".zip", "file/a\\b.zip"];
+        file.SetValue("resourcePacks", packs);
 
-        Assert.ThrowsAny<JsonException>(() => file.GetValueAsJsonString("soundDevice"));
+        Assert.Equal(packs, file.GetStringArray("resourcePacks"));
+    }
+
+    [Fact]
+    public void ScalarGettersParseTextUsingDotNetRules()
+    {
+        var file = new GameOptionsFile();
+        file.SetRawValue("integer", " +42 ");
+        file.SetRawValue("number", "1.25e2");
+        file.SetRawValue("boolean", "True");
+
+        Assert.Equal(42, file.GetValueAsInt("integer"));
+        Assert.Equal(125d, file.GetValueAsDouble("number"));
+        Assert.True(file.GetValueAsBool("boolean"));
+    }
+
+    [Theory]
+    [InlineData("1.9")]
+    [InlineData("1e2")]
+    public void GetValueAsIntRejectsNonIntegerFormats(string raw)
+    {
+        var file = new GameOptionsFile();
+        file.SetRawValue("key", raw);
+
+        Assert.Throws<FormatException>(() => file.GetValueAsInt("key"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    public void ScalarGettersRejectEmptyAndLiteralNullValues(string raw)
+    {
+        var file = new GameOptionsFile();
+        file.SetRawValue("key", raw);
+
+        Assert.Throws<FormatException>(() => file.GetValueAsInt("key"));
+        Assert.Throws<FormatException>(() => file.GetValueAsDouble("key"));
+        Assert.Throws<FormatException>(() => file.GetValueAsBool("key"));
     }
 
     [Theory]
@@ -104,9 +153,9 @@ public class GameOptionsFileTests
             File.WriteAllLines(path, lines);
 
             var file = GameOptionsFile.ReadFrom(path);
-            Assert.Null(file.GetRawValue("flag"));
-            Assert.Equal("", file.GetRawValue("empty"));
-            Assert.Equal("null", file.GetRawValue("literal"));
+            Assert.Null(file.GetRawString("flag"));
+            Assert.Equal("", file.GetRawString("empty"));
+            Assert.Equal("null", file.GetRawString("literal"));
 
             file.SetRawValue("key", "new");
             file.SaveTo(path);

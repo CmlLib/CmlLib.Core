@@ -55,7 +55,7 @@ public class GameOptionsFile
         return new(key, value);
     }
 
-    public string? this[string key] => GetRawValue(key);
+    public string? this[string key] => GetRawString(key);
     public IReadOnlyList<KeyValuePair<string, string?>> Entries => options.AsReadOnly();
 
     private readonly List<KeyValuePair<string, string?>> options = new();
@@ -74,7 +74,7 @@ public class GameOptionsFile
         return FindOptionIndex(key) >= 0;
     }
 
-    public string? GetRawValue(string key)
+    public string? GetRawString(string key)
     {
         var index = FindOptionIndex(key);
         if (index < 0)
@@ -83,9 +83,9 @@ public class GameOptionsFile
         return options[index].Value;
     }
 
-    public string? GetValueAsJsonString(string key)
+    public string? GetStringAsJsonString(string key)
     {
-        string? value = GetRawValue(key);
+        string? value = GetRawString(key);
         if (value == null)
             return null;
 
@@ -93,9 +93,9 @@ public class GameOptionsFile
         return document.RootElement.GetString();
     }
 
-    public string[]? GetValueAsArray(string key)
+    public string[]? GetStringArray(string key)
     {
-        string? value = GetRawValue(key);
+        string? value = GetRawString(key);
         if (value == null)
             return null;
         
@@ -108,7 +108,7 @@ public class GameOptionsFile
 
     public int GetValueAsInt(string key)
     {
-        string? value = GetRawValue(key);
+        string? value = GetRawString(key);
         if (value == null)
             return 0;
         
@@ -117,7 +117,7 @@ public class GameOptionsFile
 
     public double GetValueAsDouble(string key)
     {
-        string? value = GetRawValue(key);
+        string? value = GetRawString(key);
         if (value == null)
             return 0;
         
@@ -126,7 +126,7 @@ public class GameOptionsFile
 
     public bool GetValueAsBool(string key)
     {
-        string? value = GetRawValue(key);
+        string? value = GetRawString(key);
         if (value == null)
             return false;
          
