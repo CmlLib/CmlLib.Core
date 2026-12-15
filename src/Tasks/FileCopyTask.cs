@@ -19,13 +19,24 @@ public class FileCopyTask : IUpdateTask
         cancellationToken.ThrowIfCancellationRequested();
 
         var desFile = new FileInfo(DestinationPath);
-        if (!desFile.Exists || orgFile.Length != desFile.Length ||
-            !IOUtil.CheckFileValidation(desFile.FullName, file.Hash ?? IOUtil.ComputeFileSHA1(orgFile.FullName)))
+        if (!DestinationMatches(orgFile, desFile, file.Hash))
         {
             IOUtil.CreateParentDirectory(DestinationPath);
             orgFile.CopyTo(desFile.FullName, true);
         }
 
         return new ValueTask();
+    }
+
+    private static bool DestinationMatches(FileInfo source, FileInfo destination, string? expectedHash)
+    {
+        if (!destination.Exists || source.Length != destination.Length)
+            return false;
+
+        if (string.IsNullOrEmpty(expectedHash))
+            expectedHash = IOUtil.ComputeFileSHA1(source.FullName);
+
+        var destinationHash = IOUtil.ComputeFileSHA1(destination.FullName);
+        return string.Equals(destinationHash, expectedHash, StringComparison.OrdinalIgnoreCase);
     }
 }

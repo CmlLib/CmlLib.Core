@@ -9,6 +9,8 @@ public class FileCopyTaskTests
     [InlineData("OLD", null)]
     [InlineData("OLD", "3c01bdbb26f358bab27f267924aa2c9a03fcfdb8")]
     [InlineData("ABC", null)]
+    [InlineData("ABC", "")]
+    [InlineData("ABC", "3C01BDBB26F358BAB27F267924AA2C9A03FCFDB8")]
     public async Task ExecuteCopiesOnlyWhenEqualLengthContentDiffers(string initialContent, string? hash)
     {
         var directory = Directory.CreateTempSubdirectory();
