@@ -1,4 +1,5 @@
-﻿using CmlLib.Core.Version;
+﻿using System.Security.Cryptography;
+using CmlLib.Core.Version;
 using CmlLib.Core.Internals;
 
 namespace CmlLib.Core.VersionMetadata;
@@ -8,6 +9,8 @@ namespace CmlLib.Core.VersionMetadata;
 /// </summary>
 public abstract class JsonVersionMetadata : IVersionMetadata
 {
+    private readonly string? _manifestSha1;
+
     public JsonVersionMetadata(JsonVersionMetadataModel model)
     {
         if (!string.IsNullOrEmpty(model.Id))
@@ -16,6 +19,9 @@ public abstract class JsonVersionMetadata : IVersionMetadata
             Name = model.Name;
         else
             throw new ArgumentNullException(nameof(model.Id));
+
+        if (this is MojangVersionMetadata)
+            _manifestSha1 = model.Sha1;
 
         Type = model.Type;
         ReleaseTime = model.ReleaseTime;
@@ -65,6 +71,23 @@ public abstract class JsonVersionMetadata : IVersionMetadata
 
     public async Task<IVersion> GetAndSaveVersionAsync(MinecraftPath path, CancellationToken cancellationToken = default)
     {
+        if (!string.IsNullOrEmpty(_manifestSha1))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var file = path.GetVersionJsonPath(Name);
+            if (File.Exists(file))
+            {
+                using var cached = File.OpenRead(file);
+                using var sha1 = SHA1.Create();
+                var digest = BitConverter.ToString(sha1.ComputeHash(cached)).Replace("-", "");
+                if (digest.Equals(_manifestSha1, StringComparison.OrdinalIgnoreCase))
+                {
+                    cached.Position = 0;
+                    return JsonVersionParser.ParseFromJsonStream(cached, new JsonVersionParserOptions());
+                }
+            }
+        }
+
         using var versionStream = await GetVersionJsonStream(cancellationToken).ConfigureAwait(false);
         if (IsSaved)
         {
