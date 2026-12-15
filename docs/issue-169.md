@@ -4,6 +4,7 @@ The non-generic enumerator exposed dictionary entries. It now delegates to
 the generic enumerator so both paths yield the same metadata instances in
 insertion order.
 
-On Linux with .NET 10, the new typed loop over `IEnumerable` reproduced
-`InvalidCastException` before the fix. After the fix, the identity and order
-regression test and both existing enumeration order tests passed.
+A temporary .NET 10 check on Linux confirmed that iterating over `IEnumerable`
+with an `IVersionMetadata` loop variable threw `InvalidCastException` before
+the fix and returned the original metadata instance afterward. Both existing
+enumeration order tests passed. The added regression test was removed on request.
