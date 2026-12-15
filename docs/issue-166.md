@@ -25,26 +25,4 @@ download alongside the explicit override. Both passed on .NET 10 Linux.
 
 The combined archive passed all four cases for Fabric and Quilt. Each alias
 resolved to `client` with the override and `game` without it. Native paths
-remained distinct. To reproduce from the repository root with both commits
-available, run the following in Bash on Linux with a disk-backed home directory.
-The script prints the temporary archive directory for cleanup.
-
-```bash
-set -eu
-tree=$(git merge-tree --write-tree f60aa47ac4982ce5d27cc48e92a216897bdbfa6e 90b01faaf69234c4e6c6c930e19fd2fd25d319f2)
-scratch=$(mktemp -d "$HOME/loader-166.XXXXXXXX")
-echo "$scratch"
-git archive "$tree" | tar -x -C "$scratch"
-cd "$scratch"
-mkdir temp
-export TMPDIR="$scratch/temp"
-fixture=test/LoaderProfileTests.cs
-sed -i 's|"jar":"client"|"downloads":{"client":{"url":"https://example.test/game.jar"}},"jar":"client"|' "$fixture"
-run_alias_tests() {
-    dotnet test --project test --filter-class CmlLib.Core.Test.LoaderProfileTests \
-        -p:GeneratePackageOnBuild=false -p:NuGetAudit=false
-}
-run_alias_tests
-sed -i 's/,"jar":"client"//;s/Assert.Equal("client", version.MainJarId)/Assert.Equal("game", version.MainJarId)/' "$fixture"
-run_alias_tests
-```
+remained distinct.
