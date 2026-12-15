@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace CmlLib.Core.CommandParser;
 
 public class KeyValueArgument
@@ -16,20 +18,40 @@ public class KeyValueArgument
 
     public static string Escape(string input)
     {
-        input = input.Replace("\"", "\\\"");
-
-        if (input == "")
-        {
-            return "\"\"";
-        }
-        else if (input.Any(c => char.IsWhiteSpace(c)))
-        {
-            return "\"" + input + "\"";
-        }
-        else
-        {
+        var quoted = input.Length == 0 || input.Any(char.IsWhiteSpace);
+        if (!quoted && !input.Contains('"'))
             return input;
+
+        var result = new StringBuilder();
+        if (quoted)
+            result.Append('"');
+
+        var backslashes = 0;
+        foreach (var c in input)
+        {
+            if (c == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+
+            // Double backslashes before quotes and escape literal quotes too.
+            if (c == '"')
+                result.Append('\\', backslashes + 1);
+
+            result.Append('\\', backslashes);
+            result.Append(c);
+            backslashes = 0;
         }
+
+        result.Append('\\', backslashes);
+        if (quoted)
+        {
+            result.Append('\\', backslashes);
+            result.Append('"');
+        }
+
+        return result.ToString();
     }
 
     private KeyValueArgument(string key, string? value)
