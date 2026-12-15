@@ -122,12 +122,14 @@ public class MinecraftJavaManifestResolver
             cancellationToken);
         res.EnsureSuccessStatusCode();
         using var stream = await res.Content.ReadAsStreamAsync();
-        using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        return parseJavaFiles(json).ToArray();
+        var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken); // should be disposed after extraction
+        return parseJavaFilesAndDispose(json);
     }
 
-    private IEnumerable<MinecraftJavaFile> parseJavaFiles(JsonDocument json)
+    private IEnumerable<MinecraftJavaFile> parseJavaFilesAndDispose(JsonDocument _json)
     {
+        using var json = _json;
+
         if (!json.RootElement.TryGetProperty("files", out var files))
             yield break;
 
