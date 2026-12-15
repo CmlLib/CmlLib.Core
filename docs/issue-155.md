@@ -11,3 +11,9 @@ On Linux with .NET 10, the original code used the old Java root and skipped
 the replacement evaluator for both library and native extraction. All four
 `LauncherParametersTests` passed after the fix using local manifest responses.
 Verification covered file destinations and launcher configuration only.
+
+The initial fix tracked six factory references independently. The follow-up
+groups them in one private record using the original `DefaultFileExtractors`
+for identity checks. Separate guards preserve explicit overrides before
+checking which dependencies changed. This simplifies the decision without
+changing the public API or the intended behavior.

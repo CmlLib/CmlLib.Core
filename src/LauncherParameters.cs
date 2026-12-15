@@ -32,12 +32,12 @@ public class MinecraftLauncherParameters
             parameters.RulesEvaluator, 
             parameters.JavaPathResolver);
         parameters.FileExtractors = extractors.ToExtractorCollection();
-        parameters._defaultFiles = parameters.FileExtractors;
-        parameters._defaultJava = extractors.Java;
-        parameters._defaultLibrary = extractors.Library;
-        parameters._defaultNatives = parameters.NativeLibraryExtractor;
-        parameters._defaultResolver = parameters.JavaPathResolver;
-        parameters._defaultRules = parameters.RulesEvaluator;
+        parameters._defaults = new ExtractorDefaults(
+            parameters.FileExtractors,
+            extractors,
+            parameters.NativeLibraryExtractor,
+            parameters.JavaPathResolver,
+            parameters.RulesEvaluator);
         return parameters;
     }
 
@@ -51,36 +51,44 @@ public class MinecraftLauncherParameters
 
     }
 
-    private FileExtractorCollection? _defaultFiles;
-    private JavaFileExtractor? _defaultJava;
-    private LibraryFileExtractor? _defaultLibrary;
-    private INativeLibraryExtractor? _defaultNatives;
-    private IJavaPathResolver? _defaultResolver;
-    private IRulesEvaluator? _defaultRules;
+    private sealed record ExtractorDefaults(
+        FileExtractorCollection Files,
+        DefaultFileExtractors Extractors,
+        INativeLibraryExtractor Natives,
+        IJavaPathResolver Resolver,
+        IRulesEvaluator Rules);
+
+    private ExtractorDefaults? _defaults;
 
     internal FileExtractorCollection? ResolveFileExtractors()
     {
-        if (JavaPathResolver == null || RulesEvaluator == null ||
-            FileExtractors == null || FileExtractors != _defaultFiles ||
-            (JavaPathResolver == _defaultResolver && RulesEvaluator == _defaultRules))
+        if (_defaults == null || FileExtractors != _defaults.Files)
+            return FileExtractors;
+
+        if (JavaPathResolver == null || RulesEvaluator == null)
+            return FileExtractors;
+
+        var resolverChanged = JavaPathResolver != _defaults.Resolver;
+        var rulesChanged = RulesEvaluator != _defaults.Rules;
+        if (!resolverChanged && !rulesChanged)
             return FileExtractors;
 
         // Keep edits to the default collection and leave earlier launchers unchanged.
         var files = new FileExtractorCollection();
         foreach (var extractor in FileExtractors)
         {
-            if (_defaultJava != null && extractor == _defaultJava && JavaPathResolver != _defaultResolver)
+            if (resolverChanged && _defaults.Extractors.Java is { } java && extractor == java)
             {
                 files.Add(new JavaFileExtractor(HttpClient, JavaPathResolver)
                 {
-                    JavaManifestServer = _defaultJava.JavaManifestServer
+                    JavaManifestServer = java.JavaManifestServer
                 });
             }
-            else if (_defaultLibrary != null && extractor == _defaultLibrary && RulesEvaluator != _defaultRules)
+            else if (rulesChanged && _defaults.Extractors.Library is { } library && extractor == library)
             {
                 files.Add(new LibraryFileExtractor(JsonVersionParserOptions.ClientSide, RulesEvaluator)
                 {
-                    LibraryServer = _defaultLibrary.LibraryServer
+                    LibraryServer = library.LibraryServer
                 });
             }
             else
@@ -91,8 +99,10 @@ public class MinecraftLauncherParameters
 
     internal INativeLibraryExtractor? ResolveNativeLibraryExtractor()
     {
-        if (_defaultNatives != null && NativeLibraryExtractor == _defaultNatives &&
-            RulesEvaluator != null && RulesEvaluator != _defaultRules)
+        if (_defaults == null || NativeLibraryExtractor != _defaults.Natives)
+            return NativeLibraryExtractor;
+
+        if (RulesEvaluator != null && RulesEvaluator != _defaults.Rules)
             return new NativeLibraryExtractor(RulesEvaluator);
 
         return NativeLibraryExtractor;
