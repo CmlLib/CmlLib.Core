@@ -18,10 +18,10 @@ public static class Extensions
         foreach (var version in self.EnumerateToParent())
         {
             var value = prop.Invoke(version);
-            if (value is string valueStr && !string.IsNullOrEmpty(valueStr))
-                return value;
-            else if (value != null)
-                return value;
+            if (value is null or string { Length: 0 })
+                continue;
+
+            return value;
         }
         return default;
     }
