@@ -164,14 +164,6 @@ public class GameOptionsFile
         SetRawValue(key, Encoding.UTF8.GetString(stream.ToArray()));
     }
 
-    public void SetValue(string key, object obj)
-    {
-        var str = Convert.ToString(obj, CultureInfo.InvariantCulture);
-        if (str == null)
-            return;
-        SetValue(key, str);
-    }
-
     public void Save(string path)
     {
         // IMPORTANT: UTF8 with BOM could not be recognized by minecraft
