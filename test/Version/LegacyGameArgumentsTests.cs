@@ -16,4 +16,17 @@ public class LegacyGameArgumentsTests
 
         Assert.Equal(["--title", "Test World", "--demo"], values);
     }
+
+    [Fact]
+    public void WindowsPathRetainsSeparatorsBeforeQuotedTitleAndFlag()
+    {
+        const string json = """
+            {"id":"legacy","minecraftArguments":"--dir C:\\Games\\World --title \"Test World\" --demo"}
+            """;
+        var version = JsonVersionParser.ParseFromJsonString(json, new JsonVersionParserOptions());
+
+        var values = version.GetGameArguments(false).Select(arg => Assert.Single(arg.Values));
+
+        Assert.Equal(["--dir", @"C:\Games\World", "--title", "Test World", "--demo"], values);
+    }
 }
