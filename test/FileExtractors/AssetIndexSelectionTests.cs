@@ -31,10 +31,13 @@ public class AssetIndexSelectionTests : IDisposable
         Assert.Equal("sample", Assert.Single(await Extract()).Name);
     }
 
-    [Fact]
-    public async Task IdOnlyProfileSkipsMalformedIndex()
+    [Theory]
+    [InlineData("{")]
+    [InlineData("[]")]
+    [InlineData("""{"objects":[]}""")]
+    public async Task IdOnlyProfileSkipsMalformedIndex(string contents)
     {
-        File.WriteAllText(indexPath, "{");
+        File.WriteAllText(indexPath, contents);
         Assert.Empty(await Extract());
     }
 

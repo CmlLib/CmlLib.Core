@@ -46,13 +46,19 @@ public class AssetFileExtractor : IFileExtractor
         var hasHash = !string.IsNullOrEmpty(expectedHash);
         var hasUrl = !string.IsNullOrEmpty(assets.Url);
 
-        if (File.Exists(indexFilePath) &&
-            ((hasHash && matchesHash(indexFilePath, expectedHash!)) || (!hasHash && !hasUrl)))
+        if (canUseLocalIndex(indexFilePath, expectedHash, hasUrl))
         {
             using var local = File.OpenRead(indexFilePath);
             try
             {
-                return new JsonAssetIndex(assets.Id, await JsonDocument.ParseAsync(local));
+                var json = await JsonDocument.ParseAsync(local);
+                if (!hasHash && !hasAssetObjects(json.RootElement))
+                {
+                    json.Dispose();
+                    return null;
+                }
+
+                return new JsonAssetIndex(assets.Id, json);
             }
             catch (JsonException) when (!hasHash)
             {
@@ -90,6 +96,22 @@ public class AssetFileExtractor : IFileExtractor
             File.Delete(temporaryPath);
         }
     }
+
+    private static bool canUseLocalIndex(string path, string? expectedHash, bool hasUrl)
+    {
+        if (!File.Exists(path))
+            return false;
+
+        if (!string.IsNullOrEmpty(expectedHash))
+            return matchesHash(path, expectedHash);
+
+        return !hasUrl;
+    }
+
+    private static bool hasAssetObjects(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object &&
+        root.TryGetProperty("objects", out var objects) &&
+        objects.ValueKind == JsonValueKind.Object;
 
     private static bool matchesHash(string path, string expectedHash) =>
         string.Equals(IOUtil.ComputeFileSHA1(path), expectedHash, StringComparison.OrdinalIgnoreCase);
