@@ -4,6 +4,7 @@ using CmlLib.Core.Internals;
 using CmlLib.Core.Java;
 using CmlLib.Core.Natives;
 using CmlLib.Core.Rules;
+using CmlLib.Core.Version;
 using CmlLib.Core.VersionLoader;
 
 namespace CmlLib.Core;
@@ -31,6 +32,12 @@ public class MinecraftLauncherParameters
             parameters.RulesEvaluator, 
             parameters.JavaPathResolver);
         parameters.FileExtractors = extractors.ToExtractorCollection();
+        parameters._defaults = new ExtractorDefaults(
+            parameters.FileExtractors,
+            extractors,
+            parameters.NativeLibraryExtractor,
+            parameters.JavaPathResolver,
+            parameters.RulesEvaluator);
         return parameters;
     }
 
@@ -42,6 +49,63 @@ public class MinecraftLauncherParameters
     private MinecraftLauncherParameters()
     {
 
+    }
+
+    private sealed record ExtractorDefaults(
+        FileExtractorCollection Files,
+        DefaultFileExtractors Extractors,
+        INativeLibraryExtractor Natives,
+        IJavaPathResolver Resolver,
+        IRulesEvaluator Rules);
+
+    private ExtractorDefaults? _defaults;
+
+    internal FileExtractorCollection? ResolveFileExtractors()
+    {
+        if (_defaults == null || FileExtractors != _defaults.Files)
+            return FileExtractors;
+
+        if (JavaPathResolver == null || RulesEvaluator == null)
+            return FileExtractors;
+
+        var resolverChanged = JavaPathResolver != _defaults.Resolver;
+        var rulesChanged = RulesEvaluator != _defaults.Rules;
+        if (!resolverChanged && !rulesChanged)
+            return FileExtractors;
+
+        // Keep edits to the default collection and leave earlier launchers unchanged.
+        var files = new FileExtractorCollection();
+        foreach (var extractor in FileExtractors)
+        {
+            if (resolverChanged && _defaults.Extractors.Java is { } java && extractor == java)
+            {
+                files.Add(new JavaFileExtractor(HttpClient, JavaPathResolver)
+                {
+                    JavaManifestServer = java.JavaManifestServer
+                });
+            }
+            else if (rulesChanged && _defaults.Extractors.Library is { } library && extractor == library)
+            {
+                files.Add(new LibraryFileExtractor(JsonVersionParserOptions.ClientSide, RulesEvaluator)
+                {
+                    LibraryServer = library.LibraryServer
+                });
+            }
+            else
+                files.Add(extractor);
+        }
+        return files;
+    }
+
+    internal INativeLibraryExtractor? ResolveNativeLibraryExtractor()
+    {
+        if (_defaults == null || NativeLibraryExtractor != _defaults.Natives)
+            return NativeLibraryExtractor;
+
+        if (RulesEvaluator != null && RulesEvaluator != _defaults.Rules)
+            return new NativeLibraryExtractor(RulesEvaluator);
+
+        return NativeLibraryExtractor;
     }
 
     private HttpClient? _httpClient;
