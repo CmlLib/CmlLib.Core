@@ -11,3 +11,7 @@ Four of five cases failed on 6132e94, including the capacity-one timeout and
 empty batch NaN. All five passed after the fix. The bounded test holds the
 second download until completed bytes arrive before all six files are queued.
 Worker failure cleanup remains separate in PR #133.
+
+The initial delay, subsequent sends and queue drain each used a literal
+500 ms delay. All three now use one local constant to keep their timing
+consistent when the interval changes.

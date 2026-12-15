@@ -56,7 +56,8 @@ public class ParallelGameInstaller : GameInstallerBase
 
         var (firstBlock, lastBlock) = buildBlock(cancellationToken);
 
-        var nextReport = Task.Delay(500);
+        const int reportIntervalMs = 500;
+        var nextReport = Task.Delay(reportIntervalMs);
         var queue = new HashSet<GameFile>(GameFilePathComparer.Default);
         foreach (var gameFile in gameFiles)
         {
@@ -82,7 +83,7 @@ public class ParallelGameInstaller : GameInstallerBase
                 if (nextReport.IsCompleted)
                 {
                     aggregateAndReportByteProgress();
-                    nextReport = Task.Delay(500);
+                    nextReport = Task.Delay(reportIntervalMs);
                 }
             } while (!send.IsCompleted);
 
@@ -93,7 +94,7 @@ public class ParallelGameInstaller : GameInstallerBase
         while (!lastBlock.Completion.IsCompleted)
         {
             aggregateAndReportByteProgress();
-            await Task.WhenAny(Task.Delay(500), lastBlock.Completion);
+            await Task.WhenAny(Task.Delay(reportIntervalMs), lastBlock.Completion);
         }
 
         await lastBlock.Completion; // throw exception if exists
