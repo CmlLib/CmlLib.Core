@@ -112,8 +112,7 @@ public class QuiltInstaller
     {
         var versionJsonPath = installTo.GetVersionJsonPath(versionName);
         IOUtil.CreateParentDirectory(versionJsonPath);
-        using var versionJsonFileStream = File.Create(versionJsonPath);
-        await profileStream.CopyToAsync(versionJsonFileStream);
+        await LoaderProfileFile.WriteAsync(versionJsonPath, profileStream);
         return versionName;
     }
 }
