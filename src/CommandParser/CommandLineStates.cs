@@ -107,13 +107,20 @@ static class CommandLineStates
 
         public void End(ArgumentBuilder current)
         {
+            current.Append('\\');
             current.Complete();
         }
 
         public ICommandLineStateMachine Put(ArgumentBuilder current, char next)
         {
-            current.Append(next);
-            return _returnTo;
+            if (next == '"')
+            {
+                current.Append(next);
+                return _returnTo;
+            }
+
+            current.Append('\\');
+            return _returnTo.Put(current, next);
         }
     }
 }
