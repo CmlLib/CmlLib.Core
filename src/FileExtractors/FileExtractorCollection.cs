@@ -34,8 +34,7 @@ public class FileExtractorCollection : IEnumerable<IFileExtractor>
 
     public void RemoveAt(int index)
     {
-        IFileExtractor item = checkers[index];
-        Remove(item);
+        checkers.RemoveAt(index);
     }
 
     public void Insert(int index, IFileExtractor item)
