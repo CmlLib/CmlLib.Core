@@ -71,6 +71,10 @@ public record MLibrary
         var classifierId = GetClassifierId(os);
         if (string.IsNullOrEmpty(classifierId))
             return null;
+
+        if (Classifiers != null && classifier == null)
+            throw new NotSupportedException($"Library '{Name}' does not provide native classifier '{classifierId}'.");
+
         return PackageName.Parse(Name).GetPath(classifierId, Path.DirectorySeparatorChar);
     }
 }
