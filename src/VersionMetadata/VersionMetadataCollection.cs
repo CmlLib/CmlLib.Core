@@ -173,11 +173,5 @@ public class VersionMetadataCollection : IEnumerable<IVersionMetadata>
         }
     }
 
-    IEnumerator IEnumerable.GetEnumerator()
-    {
-        foreach (DictionaryEntry? item in Versions)
-        {
-            yield return item.Value;
-        }
-    }
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
