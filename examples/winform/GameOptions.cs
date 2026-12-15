@@ -22,15 +22,15 @@ namespace CmlLibWinFormSample
 
         private void btnLoad_Click(object? sender, EventArgs? e)
         {
-            this.Path = txtPath.Text;
+            optionFile = GameOptionsFile.ReadFile(txtPath.Text);
+            Path = txtPath.Text;
 
-            optionFile = GameOptionsFile.ReadFile(this.Path);
-            foreach (var item in optionFile)
+            foreach (var item in optionFile.Entries)
             {
                 listView1.Items.Add(new ListViewItem(new []
                 {
                     item.Key,
-                    item.Value
+                    item.Value ?? string.Empty
                 }));
             }
         }
@@ -71,7 +71,7 @@ namespace CmlLibWinFormSample
                 optionFile.SetRawValue(item.Text, item.SubItems[1].Text);
             }
 
-            optionFile.Save();
+            optionFile.Save(Path);
         }
 
         private void OpenPanel(string key, string value, bool enableKey)

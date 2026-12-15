@@ -1,11 +1,10 @@
-﻿using System.Collections;
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
 namespace CmlLib.Core.Utils;
 
-public class GameOptionsFile : IEnumerable<KeyValuePair<string, string?>>
+public class GameOptionsFile
 {
     public static readonly int MaxOptionFileLength = 1024 * 1024; // 1MB
 
@@ -21,7 +20,7 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string?>>
         if (fileinfo.Length > MaxOptionFileLength)
             throw new IOException("File is too big");
 
-        var optionFile = new GameOptionsFile { FilePath = filepath };
+        var optionFile = new GameOptionsFile();
 
         using (var fs = fileinfo.OpenRead())
         using (var reader = new StreamReader(fs, encoding))
@@ -59,7 +58,8 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string?>>
     }
 
     public string? this[string key] => GetRawValue(key);
-    public string? FilePath { get; private set; }
+    public IReadOnlyList<KeyValuePair<string, string?>> Entries => options.AsReadOnly();
+
     private readonly List<KeyValuePair<string, string?>> options;
 
     public GameOptionsFile()
@@ -72,12 +72,6 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string?>>
         this.options = options.ToList();
     }
     
-    public GameOptionsFile(Dictionary<string, string?> options, string path)
-        : this(options)
-    {
-        this.FilePath = path;
-    }
-
     private int FindOptionIndex(string key)
     {
         if (key == null)
@@ -201,26 +195,10 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string?>>
         SetValue(key, str);
     }
 
-    public void Save()
-    {
-        if (string.IsNullOrEmpty(FilePath))
-            throw new InvalidOperationException("FilePath was null");
-        
-        Save(FilePath);
-    }
-
     public void Save(string path)
     {
         // IMPORTANT: UTF8 with BOM could not be recognized by minecraft
         Save(path, new UTF8Encoding(false));
-    }
-
-    public void Save(Encoding encoding)
-    {
-        if (string.IsNullOrEmpty(FilePath))
-            throw new InvalidOperationException("FilePath was null");
-        
-        Save(FilePath, encoding);
     }
 
     public void Save(string path, Encoding encoding)
@@ -251,15 +229,5 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string?>>
         if (value.Contains(" "))
             value = "\"" + value + "\"";
         return value;
-    }
-
-    public IEnumerator<KeyValuePair<string, string?>> GetEnumerator()
-    {
-        return options.GetEnumerator();
-    }
-
-    IEnumerator IEnumerable.GetEnumerator()
-    {
-        return GetEnumerator();
     }
 }
