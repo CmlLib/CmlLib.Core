@@ -105,15 +105,6 @@ public class FabricInstaller
     public async Task<string> Install(string gameVersion, string loaderVersion, MinecraftPath installTo, string versionName)
     {
         using var profileStream = await GetProfileJson(gameVersion, loaderVersion);
-        return await installProfile(profileStream, installTo, versionName);
-    }
-
-    private async Task<string> installProfile(Stream profileStream, MinecraftPath installTo, string versionName)
-    {
-        var versionJsonPath = installTo.GetVersionJsonPath(versionName);
-        IOUtil.CreateParentDirectory(versionJsonPath);
-        using var versionJsonFileStream = File.Create(versionJsonPath);
-        await profileStream.CopyToAsync(versionJsonFileStream);
-        return versionName;
+        return await LoaderProfile.InstallAsync(profileStream, installTo, versionName);
     }
 }
