@@ -27,14 +27,19 @@ namespace CmlLibWinFormSample
             lbLibraryVersion.Text = "CmlLib.Core " + Util.GetLibraryVersion();
             txtExtraJVMArguments.Text = string.Join(' ', MLaunchOption.DefaultExtraJvmArguments.SelectMany(arg => arg.Values));
 
+            resetOfflineSession();
+
+            // Initialize launcher
+            await initializeLauncher(new MinecraftPath());
+        }
+
+        private void resetOfflineSession()
+        {
             var defaultSession = MSession.CreateOfflineSession("cmltester123");
             txtUsername.Text = defaultSession.Username;
             txtUUID.Text = defaultSession.UUID;
             txtAccessToken.Text = defaultSession.AccessToken;
             txtXUID.Text = defaultSession.Xuid;
-
-            // Initialize launcher
-            await initializeLauncher(new MinecraftPath());
         }
 
         private async Task initializeLauncher(MinecraftPath path)
@@ -406,6 +411,7 @@ namespace CmlLibWinFormSample
             try
             {
                 await loginHandler.SignoutWithBrowser();
+                resetOfflineSession();
             }
             catch (Exception ex)
             {
