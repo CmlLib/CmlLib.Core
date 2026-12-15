@@ -47,18 +47,8 @@ public class GameOptionsFile
     public string? this[string key] => GetRawValue(key);
     public IReadOnlyList<KeyValuePair<string, string?>> Entries => options.AsReadOnly();
 
-    private readonly List<KeyValuePair<string, string?>> options;
+    private readonly List<KeyValuePair<string, string?>> options = new();
 
-    public GameOptionsFile()
-    {
-        this.options = new List<KeyValuePair<string, string?>>();
-    }
-    
-    public GameOptionsFile(Dictionary<string, string?> options)
-    {
-        this.options = options.ToList();
-    }
-    
     private int FindOptionIndex(string key)
     {
         if (key == null)
