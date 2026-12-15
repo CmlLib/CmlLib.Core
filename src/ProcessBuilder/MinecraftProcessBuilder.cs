@@ -178,8 +178,14 @@ public class MinecraftProcessBuilder
     {
         if (port == MinecraftArgumentBuilder.DefaultServerPort)
             return ip;
-        else
-            return ip + ":" + port;
+
+        if (ip != null && !ip.StartsWith("[", StringComparison.Ordinal) &&
+            Uri.CheckHostName(ip) == UriHostNameType.IPv6)
+        {
+            return $"[{ip}]:{port}";
+        }
+
+        return ip + ":" + port;
     }
 
     private void addJvmArguments(MinecraftArgumentBuilder builder)
