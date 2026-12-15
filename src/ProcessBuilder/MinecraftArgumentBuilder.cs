@@ -69,7 +69,7 @@ public class MinecraftArgumentBuilder
 
     public void TryAddClassPath()
     {
-        if (!ContainsKey("-cp"))
+        if (!ContainsKey("-cp") && !ContainsKey("-classpath") && !ContainsKey("--class-path"))
             AddArguments(["-cp", "${classpath}"]);
     }
 
