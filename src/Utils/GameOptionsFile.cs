@@ -77,6 +77,15 @@ public class GameOptionsFile
         return FindOptionIndex(key) >= 0;
     }
 
+    /// <summary>Removes all occurrences of the option, preserving lines without a colon.</summary>
+    public bool Remove(string key)
+    {
+        if (key == null)
+            throw new ArgumentNullException(nameof(key));
+
+        return options.RemoveAll(entry => entry.Value != null && entry.Key == key) > 0;
+    }
+
     public string GetRawString(string key)
     {
         var index = FindOptionIndex(key);

@@ -41,6 +41,24 @@ public class GameOptionsFileTests
     }
 
     [Fact]
+    public void RemoveDeletesAllMatchingOptionsAndPreservesOtherLines()
+    {
+        WithTempFile(path =>
+        {
+            string[] lines = ["a:first", "b:1", "a", "", "A:other", "a:", "b:2"];
+            File.WriteAllLines(path, lines);
+            var file = GameOptionsFile.ReadFrom(path);
+
+            Assert.True(file.Remove("a"));
+            Assert.False(file.Remove("a"));
+            file.SaveTo(path);
+
+            Assert.False(GameOptionsFile.ReadFrom(path).ContainsKey("a"));
+            Assert.Equal(new[] { "b:1", "a", "", "A:other", "b:2" }, File.ReadAllLines(path));
+        });
+    }
+
+    [Fact]
     public void UpdatingAndAppendingPreserveUnrelatedLinesVerbatim()
     {
         WithTempFile(path =>

@@ -54,10 +54,15 @@ namespace CmlLibWinFormSample
 
         private void btnRemove_Click(object sender, EventArgs e)
         {
-            if (listView1.SelectedItems.Count == 0)
+            if (optionFile == null || listView1.SelectedItems.Count == 0)
                 return;
+
             var key = listView1.SelectedItems[0].Text;
-            listView1.Items.RemoveByKey(key);
+            optionFile.Remove(key);
+            if (!txtKey.Enabled && originalKey == key)
+                pKeyValue.Visible = false;
+
+            ShowEntries(optionFile);
         }
 
         private void btnEdit_Click(object sender, EventArgs e)
