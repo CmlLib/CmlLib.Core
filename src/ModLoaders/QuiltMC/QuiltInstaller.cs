@@ -65,7 +65,7 @@ public class QuiltInstaller
     private IEnumerable<QuiltLoader> parseLoaders(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Array)
-            Enumerable.Empty<QuiltLoader>();
+            yield break;
 
         foreach (var item in root.EnumerateArray())
         {

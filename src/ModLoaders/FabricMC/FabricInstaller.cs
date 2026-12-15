@@ -65,7 +65,7 @@ public class FabricInstaller
     private IEnumerable<FabricLoader> parseLoaders(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Array)
-            Enumerable.Empty<FabricLoader>();
+            yield break;
 
         foreach (var item in root.EnumerateArray())
         {
