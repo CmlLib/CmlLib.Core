@@ -12,15 +12,31 @@ public class LegacyJavaExtractionTask : IUpdateTask
 
     public string ExtractTo { get; }
 
+    internal string? TemporaryArchivePath { get; init; }
+
     public ValueTask Execute(GameFile file, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(file.Path))
             throw new InvalidOperationException("file.Path was null");
 
-        // jre.lzma (file.Path) -> jre.zip -> /extracTo
-        var zipPath = Path.Combine(Path.GetTempPath(), "jre.zip");
-        SevenZipWrapper.DecompressFileLZMA(file.Path, zipPath);
-        SharpZipWrapper.Unzip(zipPath, ExtractTo, [], cancellationToken);
+        try
+        {
+            var zipPath = Path.GetTempFileName();
+            try
+            {
+                SevenZipWrapper.DecompressFileLZMA(file.Path, zipPath);
+                SharpZipWrapper.Unzip(zipPath, ExtractTo, [], cancellationToken);
+            }
+            finally
+            {
+                File.Delete(zipPath);
+            }
+        }
+        finally
+        {
+            if (file.Path == TemporaryArchivePath)
+                File.Delete(file.Path);
+        }
 
         return new ValueTask();
     }

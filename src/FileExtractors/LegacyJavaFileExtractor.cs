@@ -45,14 +45,15 @@ public class LegacyJavaFileExtractor : IFileExtractor
         var javaBinaryDir = _javaPathResolver.GetJavaDirPath(JavaVersion, rulesContext);
 
         var javaUrl = await GetJavaUrlAsync(cancellationToken);
+        var archivePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.lzma");
         return new GameFile("jre.lzma")
         {
-            Path = Path.Combine(Path.GetTempPath(), "jre.lzma"),
+            Path = archivePath,
             Hash = "0", // since the file is temporary it should be always downloaded again
             Url = javaUrl,
             UpdateTask = 
             [
-                new LegacyJavaExtractionTask(javaBinaryDir),
+                new LegacyJavaExtractionTask(javaBinaryDir) { TemporaryArchivePath = archivePath },
                 new ChmodTask(NativeMethods.Chmod755, javaBinaryPath)
             ]
         };
