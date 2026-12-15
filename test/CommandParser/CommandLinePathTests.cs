@@ -14,6 +14,15 @@ public class CommandLinePathTests
         Assert.Equal(expected, Assert.Single(MArgument.FromCommandLine(command).Values));
     }
 
+    [Theory]
+    [InlineData(@"""Game Files\\"" --uuid abc", @"Game Files\")]
+    [InlineData(@"""Game Files\\\""more"" --uuid abc", @"Game Files\""more")]
+    [InlineData(@"root\\folder --uuid abc", @"root\\folder")]
+    public void BackslashRunsRespectArgumentBoundaries(string command, string expected)
+    {
+        Assert.Equal([expected, "--uuid", "abc"], MArgument.FromCommandLine(command).Values);
+    }
+
     [Fact]
     public void TrailingSeparatorPreservesArgumentBoundary()
     {

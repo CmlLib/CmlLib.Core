@@ -35,6 +35,7 @@ static class CommandLineStates
             }
             else if (next == '\\')
             {
+                current.PendingBackslashes++;
                 return CommandLineStates.EscapedFromValue;
             }
             else
@@ -65,6 +66,7 @@ static class CommandLineStates
             }
             else if (next == '\\')
             {
+                current.PendingBackslashes++;
                 return CommandLineStates.EscapedFromValue;
             }
             else
@@ -90,6 +92,7 @@ static class CommandLineStates
             }
             else if (next == '\\')
             {
+                current.PendingBackslashes++;
                 return CommandLineStates.EscapedFromQuoted;
             }
             else
@@ -107,19 +110,34 @@ static class CommandLineStates
 
         public void End(ArgumentBuilder current)
         {
-            current.Append('\\');
+            current.AppendBackslashes(current.PendingBackslashes);
             current.Complete();
         }
 
         public ICommandLineStateMachine Put(ArgumentBuilder current, char next)
         {
-            if (next == '"')
+            if (next == '\\')
             {
-                current.Append(next);
-                return _returnTo;
+                current.PendingBackslashes++;
+                return this;
             }
 
-            current.Append('\\');
+            int count = current.PendingBackslashes;
+            current.PendingBackslashes = 0;
+            if (next == '"')
+            {
+                current.AppendBackslashes(count / 2);
+                if (count % 2 != 0)
+                {
+                    current.Append(next);
+                    return _returnTo;
+                }
+            }
+            else
+            {
+                current.AppendBackslashes(count);
+            }
+
             return _returnTo.Put(current, next);
         }
     }
@@ -129,6 +147,10 @@ class ArgumentBuilder
 {
     private readonly Queue<string> _q = new();
     private readonly StringBuilder _sb = new();
+
+    public int PendingBackslashes { get; set; }
+
+    public void AppendBackslashes(int count) => _sb.Append('\\', count);
 
     public void Append(char c) => _sb.Append(c);
 
