@@ -8,6 +8,6 @@ Once asset enumeration starts, a finally block releases an owned index on
 completion, early disposal of the enumerator, or extraction failure.
 With dispose set to false, the caller retains ownership.
 
-On Linux with .NET 10, early termination with First and extraction failure
-both left the index undisposed before the fix. All seven cases in
-AssetIndexDisposalTests and AssetFileExtractorTests passed after the fix.
+The single regression test checks that First releases the owned index.
+Before the fix, early termination left it undisposed. The regression test
+and three existing asset extraction tests passed on Linux with .NET 10.
