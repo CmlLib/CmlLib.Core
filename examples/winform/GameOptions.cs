@@ -4,105 +4,128 @@ namespace CmlLibWinFormSample
 {
     public partial class GameOptions : Form
     {
-        private string Path { get; set; }
+        private string? loadedPath;
+        private ListViewItem? editingItem;
 
         public GameOptions(string path)
         {
-            this.Path = path;
             InitializeComponent();
+            txtPath.Text = path;
         }
-
-        GameOptionsFile? optionFile;
 
         private void GameOptions_Load(object sender, EventArgs e)
         {
-            txtPath.Text = Path;
             btnLoad_Click(null, null);
         }
 
         private void btnLoad_Click(object? sender, EventArgs? e)
         {
-            this.Path = txtPath.Text;
+            var path = txtPath.Text;
+            var optionFile = GameOptionsFile.ReadFile(path);
 
-            optionFile = GameOptionsFile.ReadFile(this.Path);
+            ClosePanel();
+            loadedPath = path;
+            listView1.Items.Clear();
             foreach (var item in optionFile)
             {
                 listView1.Items.Add(new ListViewItem(new []
                 {
                     item.Key,
-                    item.Value
+                    item.Value ?? string.Empty
                 }));
             }
         }
 
         private void btnAdd_Click(object sender, EventArgs e)
         {
-            OpenPanel("", "", true);
+            OpenPanel(null);
         }
 
         private void btnRemove_Click(object sender, EventArgs e)
         {
             if (listView1.SelectedItems.Count == 0)
                 return;
-            var key = listView1.SelectedItems[0].Text;
-            listView1.Items.RemoveByKey(key);
+
+            var item = listView1.SelectedItems[0];
+            if (item == editingItem)
+                ClosePanel();
+
+            item.Remove();
         }
 
         private void btnEdit_Click(object sender, EventArgs e)
         {
             if (listView1.SelectedItems.Count == 0)
                 return;
-            var key = listView1.SelectedItems[0].Text;
-            var value = listView1.SelectedItems[0].SubItems[1].Text;
 
-            OpenPanel(key, value, false);
+            OpenPanel(listView1.SelectedItems[0]);
         }
 
         private void btnSave_Click(object sender, EventArgs e)
         {
-            if (optionFile == null)
+            if (loadedPath == null)
             {
                 MessageBox.Show("Load the option file first");
                 return;
             }
 
+            var optionFile = new GameOptionsFile();
             foreach (ListViewItem item in listView1.Items)
             {
                 optionFile.SetRawValue(item.Text, item.SubItems[1].Text);
             }
 
-            optionFile.Save();
+            // GameOptionsFile.Save leaves trailing bytes when overwriting a longer file.
+            var tempPath = Path.GetTempFileName();
+            try
+            {
+                optionFile.Save(tempPath);
+                File.Copy(tempPath, loadedPath, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(tempPath);
+            }
         }
 
-        private void OpenPanel(string key, string value, bool enableKey)
+        private void OpenPanel(ListViewItem? item)
         {
+            editingItem = item;
+            ResetFields();
+            txtKey.Enabled = item == null;
             pKeyValue.Visible = true;
-            txtKey.Text = key;
-            txtValue.Text = value;
-            txtKey.Enabled = enableKey;
         }
 
-        string oKey = "";
-        string oValue = "";
+        private void ClosePanel()
+        {
+            pKeyValue.Visible = false;
+            editingItem = null;
+        }
 
         private void btnOk_Click(object sender, EventArgs e)
         {
-            if (txtKey.Enabled)
+            if (editingItem == null)
                 listView1.Items.Add(new ListViewItem(new [] { txtKey.Text, txtValue.Text }));
             else
-                listView1.Items.Find(oKey, false)[0].SubItems[1].Text = txtValue.Text;
-            pKeyValue.Visible = false;
+                editingItem.SubItems[1].Text = txtValue.Text;
+
+            ClosePanel();
         }
 
         private void btnCancel_Click(object sender, EventArgs e)
         {
-            pKeyValue.Visible = false;
+            ClosePanel();
         }
 
         private void btnReset_Click(object sender, EventArgs e)
         {
-            txtKey.Text = oKey;
-            txtValue.Text = oValue;
+            ResetFields();
+        }
+
+        private void ResetFields()
+        {
+            txtKey.Text = editingItem?.Text ?? string.Empty;
+            txtValue.Text = editingItem?.SubItems[1].Text ?? string.Empty;
         }
 
         private void btnClose_Click(object sender, EventArgs e)
