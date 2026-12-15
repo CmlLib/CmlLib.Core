@@ -48,6 +48,11 @@ public class JsonVersion : IVersion, IDisposable
 
     public string? MinecraftArguments => _model.MinecraftArguments;
 
+    internal bool UsesLegacyGameArguments =>
+        !string.IsNullOrEmpty(MinecraftArguments) &&
+        (!_json.RootElement.TryGetProperty("arguments", out var arguments) ||
+            (arguments.ValueKind == JsonValueKind.Object && !arguments.TryGetProperty("game", out _)));
+
     public DateTimeOffset ReleaseTime => _model.ReleaseTime;
 
     public string? Type => _model.Type;
