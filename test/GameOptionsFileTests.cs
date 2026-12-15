@@ -7,6 +7,33 @@ namespace CmlLib.Core.Test;
 public class GameOptionsFileTests
 {
     [Fact]
+    public void ReadFromAppliesTheByteLimitWithDefaultAndExplicitEncodings()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var bytes = Encoding.UTF8.GetBytes("key:한글");
+            File.WriteAllBytes(path, bytes);
+
+            var file = GameOptionsFile.ReadFrom(path, maxOptionFileLength: bytes.Length);
+            Assert.Equal("한글", file["key"]);
+            Assert.Throws<IOException>(() => GameOptionsFile.ReadFrom(path, bytes.Length - 1));
+            Assert.Throws<IOException>(() => GameOptionsFile.ReadFrom(path, Encoding.UTF8, bytes.Length - 1));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ReadFromRejectsNegativeByteLimits()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            GameOptionsFile.ReadFrom("options.txt", maxOptionFileLength: -1));
+    }
+
+    [Fact]
     public void RawStringsPreserveWhitespaceAndQuotesAsUtf8WithoutBom()
     {
         const string value = "  한글 \"Pack\"  ";

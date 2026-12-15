@@ -28,8 +28,9 @@ Decode a value only when an operation needs its type.
   replacement must leave no old lines behind.
 
 These rules preserve line contents. Saving can change line endings and add
-a final newline. CmlLib also limits input to 1 MiB (1,048,576 bytes).
-This limit belongs to the library.
+a final newline. CmlLib limits input to 1 MiB (1,048,576 bytes) by default.
+Callers can set a different byte limit for each read. Files exactly at the
+limit are accepted.
 
 ## Vanilla readers and character encodings
 

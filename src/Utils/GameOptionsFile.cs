@@ -7,17 +7,25 @@ namespace CmlLib.Core.Utils;
 
 public class GameOptionsFile
 {
-    public static readonly int MaxOptionFileLength = 1024 * 1024; // 1MB
+    public const int MaxOptionFileLength = 1024 * 1024;
 
-    public static GameOptionsFile ReadFrom(string filepath)
+    public static GameOptionsFile ReadFrom(
+        string filepath,
+        long maxOptionFileLength = MaxOptionFileLength)
     {
-        return ReadFrom(filepath, Encoding.UTF8);
+        return ReadFrom(filepath, Encoding.UTF8, maxOptionFileLength);
     }
 
-    public static GameOptionsFile ReadFrom(string filepath, Encoding encoding)
+    public static GameOptionsFile ReadFrom(
+        string filepath,
+        Encoding encoding,
+        long maxOptionFileLength = MaxOptionFileLength)
     {
+        if (maxOptionFileLength < 0)
+            throw new ArgumentOutOfRangeException(nameof(maxOptionFileLength));
+
         var fileinfo = new FileInfo(filepath);
-        if (fileinfo.Length > MaxOptionFileLength)
+        if (fileinfo.Length > maxOptionFileLength)
             throw new IOException("File is too big");
 
         var optionFile = new GameOptionsFile();
