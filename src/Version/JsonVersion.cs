@@ -117,28 +117,27 @@ public class JsonVersion : IVersion, IDisposable
 
     private IReadOnlyCollection<MLibrary> getLibraries()
     {
-        try
+        if (!_json.RootElement.TryGetProperty("libraries", out var libProp))
+            return [];
+
+        if (_options.SkipError && libProp.ValueKind != JsonValueKind.Array)
+            return [];
+
+        var libList = new List<MLibrary>();
+        foreach (var libJson in libProp.EnumerateArray())
         {
-            var libProp = _json.RootElement.GetProperty("libraries");
-            var libList = new List<MLibrary>();
-            foreach (var libJson in libProp.EnumerateArray())
+            try
             {
                 var lib = JsonLibraryParser.Parse(libJson);
                 if (lib != null)
                     libList.Add(lib);
             }
-            return libList;
+            catch (Exception ex) when (_options.SkipError && ex is InvalidOperationException or JsonException)
+            {
+                continue;
+            }
         }
-        catch (KeyNotFoundException)
-        {
-            return [];
-        }
-        catch (Exception)
-        {
-            if (!_options.SkipError)
-                throw;
-            return Array.Empty<MLibrary>();
-        }
+        return libList;
     }
 
     private MLogFileMetadata? getLogging()
