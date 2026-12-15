@@ -17,6 +17,9 @@ public class LegacyJavaExtractionTask : IUpdateTask
         if (string.IsNullOrEmpty(file.Path))
             throw new InvalidOperationException("file.Path was null");
 
+        if (!string.IsNullOrEmpty(file.Hash) && !IOUtil.CheckFileValidation(file.Path, file.Hash))
+            throw new InvalidDataException("Legacy Java archive SHA-1 mismatch.");
+
         // jre.lzma (file.Path) -> jre.zip -> /extracTo
         var zipPath = Path.Combine(Path.GetTempPath(), "jre.zip");
         SevenZipWrapper.DecompressFileLZMA(file.Path, zipPath);
