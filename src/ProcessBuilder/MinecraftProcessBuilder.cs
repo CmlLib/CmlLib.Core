@@ -182,6 +182,21 @@ public class MinecraftProcessBuilder
             return ip + ":" + port;
     }
 
+    private MArgument resolveClientIgnoreList(MArgument argument)
+    {
+        const string prefix = "-DignoreList=";
+        if (!argument.Values.Any(value => value.StartsWith(prefix, StringComparison.Ordinal)))
+            return argument;
+
+        var values = argument.Values.Select(value =>
+        {
+            if (value.StartsWith(prefix, StringComparison.Ordinal))
+                return value.Replace("${version_name}.jar", version.MainJarId + ".jar");
+            return value;
+        });
+        return new MArgument(values.ToArray()) { Rules = argument.Rules };
+    }
+
     private void addJvmArguments(MinecraftArgumentBuilder builder)
     {
         if (launchOption.JvmArgumentOverrides != null)
@@ -196,7 +211,7 @@ public class MinecraftProcessBuilder
             // version-specific jvm arguments
             var jvmArgs = version.ConcatInheritedJvmArguments().ToList();
             if (jvmArgs.Count > 0)
-                builder.AddArguments(jvmArgs);
+                builder.AddArguments(jvmArgs.Select(resolveClientIgnoreList));
             else
                 builder.AddArguments(MLaunchOption.DefaultJvmArguments);
 
