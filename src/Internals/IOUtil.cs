@@ -32,10 +32,15 @@ internal static class IOUtil
 
     public static string ComputeFileSHA1(string path)
     {
+        using var file = File.OpenRead(path);
+        return ComputeFileSHA1(file);
+    }
+
+    public static string ComputeFileSHA1(Stream file)
+    {
 #pragma warning disable CS0618
 #pragma warning disable SYSLIB0021
 
-        using var file = File.OpenRead(path);
         using var hasher = new System.Security.Cryptography.SHA1CryptoServiceProvider();
 
         var binaryHash = hasher.ComputeHash(file);

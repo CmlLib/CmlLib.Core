@@ -1,4 +1,5 @@
 using CmlLib.Core.FileExtractors;
+using CmlLib.Core.Files;
 using CmlLib.Core.Java;
 using CmlLib.Core.Rules;
 using CmlLib.Core.Tasks;
@@ -46,6 +47,33 @@ public class LegacyJavaFileExtractorTests
         finally
         {
             File.Delete(archive);
+        }
+    }
+
+    [Fact]
+    public async Task ExtractsVerifiedArchiveFromTheBeginning()
+    {
+        // LZMA-compressed ZIP containing marker.txt.
+        var bytes = Convert.FromBase64String(
+            "XQAAgAB+AAAAAAAAAAAoErxgKJfVckrYBdVKJt9yCzsaOLMgJSLrH+Xn7C0RGObc3WzxUiekEUNFPqVJ4HNYEJt6v+6l0ckCae598Gj5iZ2bLKBZ1UH/8dTwAA==");
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var file = new GameFile("jre.lzma")
+            {
+                Path = Path.Combine(directory.FullName, "jre.lzma"),
+                Hash = "785851df00f545531f8b544a54a1ea1759744010"
+            };
+            File.WriteAllBytes(file.Path, bytes);
+
+            var task = new LegacyJavaExtractionTask(directory.FullName);
+            await task.Execute(file, TestContext.Current.CancellationToken);
+
+            Assert.Equal("verified", File.ReadAllText(Path.Combine(directory.FullName, "marker.txt")));
+        }
+        finally
+        {
+            directory.Delete(true);
         }
     }
 
