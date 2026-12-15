@@ -28,33 +28,20 @@ public class GameOptionsFile
             string? line;
             while ((line = reader.ReadLine()) != null)
             {
-                if (!line.Contains(":"))
-                    optionFile.options.Add(new KeyValuePair<string, string?>(line, null));
-                else
-                {
-                    var keyvalue = FromKeyValueString(line);
-                    optionFile.options.Add(new KeyValuePair<string, string?>(keyvalue.Key, keyvalue.Value));
-                }
+                optionFile.options.Add(ParseLine(line));
             }
         }
 
         return optionFile;
     }
-    
-    public static KeyValuePair<string, string> FromKeyValueString(string keyvalue)
+
+    private static KeyValuePair<string, string?> ParseLine(string line)
     {
-        if (keyvalue == null)
-            throw new ArgumentNullException(nameof(keyvalue));
-
-        var separatorIndex = keyvalue.IndexOf(':');
+        var separatorIndex = line.IndexOf(':');
         if (separatorIndex < 0)
-            throw new ArgumentException(
-                "The option must contain a ':' separator.", nameof(keyvalue));
+            return new(line, null);
 
-        var key = keyvalue.Substring(0, separatorIndex);
-        var value = keyvalue.Substring(separatorIndex + 1);
-
-        return new KeyValuePair<string, string>(key, value);
+        return new(line.Substring(0, separatorIndex), line.Substring(separatorIndex + 1));
     }
 
     public string? this[string key] => GetRawValue(key);

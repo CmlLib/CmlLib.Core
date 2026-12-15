@@ -4,6 +4,29 @@ namespace CmlLib.Core.Test;
 
 public class GameOptionsFileTests
 {
+    [Theory]
+    [InlineData("key", "key", null)]
+    [InlineData("key:", "key", "")]
+    [InlineData("key:first:second", "key", "first:second")]
+    [InlineData(":value", "", "value")]
+    public void ReadFileSplitsOnlyAtFirstColon(string line, string key, string? value)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, line);
+
+            var entry = Assert.Single(GameOptionsFile.ReadFile(path).Entries);
+
+            Assert.Equal(key, entry.Key);
+            Assert.Equal(value, entry.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void SaveToAnotherPathPreservesEntryOrderAndLeavesSourceUnchanged()
     {
