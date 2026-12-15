@@ -9,8 +9,7 @@ public class GameOptionsFileTests
     [Fact]
     public void ReadFromAppliesTheByteLimitWithDefaultAndExplicitEncodings()
     {
-        var path = Path.GetTempFileName();
-        try
+        WithTempFile(path =>
         {
             var bytes = Encoding.UTF8.GetBytes("key:한글");
             File.WriteAllBytes(path, bytes);
@@ -19,11 +18,7 @@ public class GameOptionsFileTests
             Assert.Equal("한글", file["key"]);
             Assert.Throws<IOException>(() => GameOptionsFile.ReadFrom(path, bytes.Length - 1));
             Assert.Throws<IOException>(() => GameOptionsFile.ReadFrom(path, Encoding.UTF8, bytes.Length - 1));
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        });
     }
 
     [Fact]
@@ -37,8 +32,7 @@ public class GameOptionsFileTests
     public void RawStringsPreserveWhitespaceAndQuotesAsUtf8WithoutBom()
     {
         const string value = "  한글 \"Pack\"  ";
-        var path = Path.GetTempFileName();
-        try
+        WithTempFile(path =>
         {
             var file = new GameOptionsFile();
             file.SetRawValue("skin", value);
@@ -47,11 +41,7 @@ public class GameOptionsFileTests
             var expected = Encoding.UTF8.GetBytes($"skin:{value}{Environment.NewLine}");
             Assert.Equal(expected, File.ReadAllBytes(path));
             Assert.Equal(value, GameOptionsFile.ReadFrom(path).GetRawValue("skin"));
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        });
     }
 
     [Fact]
@@ -94,8 +84,7 @@ public class GameOptionsFileTests
     [InlineData(":value", "", "value")]
     public void ReadFromSplitsOnlyAtFirstColon(string line, string key, string? value)
     {
-        var path = Path.GetTempFileName();
-        try
+        WithTempFile(path =>
         {
             File.WriteAllText(path, line);
 
@@ -103,11 +92,27 @@ public class GameOptionsFileTests
 
             Assert.Equal(key, entry.Key);
             Assert.Equal(value, entry.Value);
-        }
-        finally
+        });
+    }
+
+    [Fact]
+    public void SavingAnEditPreservesMissingEmptyAndLiteralNullValues()
+    {
+        WithTempFile(path =>
         {
-            File.Delete(path);
-        }
+            string[] lines = ["flag", "", "empty:", "literal:null", "key:old"];
+            File.WriteAllLines(path, lines);
+
+            var file = GameOptionsFile.ReadFrom(path);
+            Assert.Null(file.GetRawValue("flag"));
+            Assert.Equal("", file.GetRawValue("empty"));
+            Assert.Equal("null", file.GetRawValue("literal"));
+
+            file.SetRawValue("key", "new");
+            file.SaveTo(path);
+
+            Assert.Equal(new[] { "flag", "", "empty:", "literal:null", "key:new" }, File.ReadAllLines(path));
+        });
     }
 
     [Fact]
@@ -135,6 +140,19 @@ public class GameOptionsFileTests
         finally
         {
             directory.Delete(recursive: true);
+        }
+    }
+
+    private static void WithTempFile(Action<string> test)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            test(path);
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 }

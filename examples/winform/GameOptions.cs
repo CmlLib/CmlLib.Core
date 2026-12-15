@@ -24,8 +24,14 @@ namespace CmlLibWinFormSample
         {
             optionFile = GameOptionsFile.ReadFrom(txtPath.Text);
             Path = txtPath.Text;
+            pKeyValue.Visible = false;
+            ShowEntries(optionFile);
+        }
 
-            foreach (var item in optionFile.Entries)
+        private void ShowEntries(GameOptionsFile file)
+        {
+            listView1.Items.Clear();
+            foreach (var item in file.Entries)
             {
                 listView1.Items.Add(new ListViewItem(new []
                 {
@@ -50,12 +56,11 @@ namespace CmlLibWinFormSample
 
         private void btnEdit_Click(object sender, EventArgs e)
         {
-            if (listView1.SelectedItems.Count == 0)
+            if (optionFile == null || listView1.SelectedItems.Count == 0)
                 return;
-            var key = listView1.SelectedItems[0].Text;
-            var value = listView1.SelectedItems[0].SubItems[1].Text;
 
-            OpenPanel(key, value, false);
+            var key = listView1.SelectedItems[0].Text;
+            OpenPanel(key, optionFile.GetRawValue(key) ?? string.Empty, false);
         }
 
         private void btnSave_Click(object sender, EventArgs e)
@@ -66,31 +71,33 @@ namespace CmlLibWinFormSample
                 return;
             }
 
-            foreach (ListViewItem item in listView1.Items)
-            {
-                optionFile.SetRawValue(item.Text, item.SubItems[1].Text);
-            }
-
             optionFile.SaveTo(Path);
         }
 
         private void OpenPanel(string key, string value, bool enableKey)
         {
+            originalKey = key;
+            originalValue = value;
             pKeyValue.Visible = true;
             txtKey.Text = key;
             txtValue.Text = value;
             txtKey.Enabled = enableKey;
         }
 
-        string oKey = "";
-        string oValue = "";
+        private string originalKey = "";
+        private string originalValue = "";
 
         private void btnOk_Click(object sender, EventArgs e)
         {
-            if (txtKey.Enabled)
-                listView1.Items.Add(new ListViewItem(new [] { txtKey.Text, txtValue.Text }));
-            else
-                listView1.Items.Find(oKey, false)[0].SubItems[1].Text = txtValue.Text;
+            if (optionFile == null)
+                return;
+
+            if (txtKey.Enabled || txtValue.Text != originalValue)
+            {
+                optionFile.SetRawValue(txtKey.Text, txtValue.Text);
+                ShowEntries(optionFile);
+            }
+
             pKeyValue.Visible = false;
         }
 
@@ -101,8 +108,8 @@ namespace CmlLibWinFormSample
 
         private void btnReset_Click(object sender, EventArgs e)
         {
-            txtKey.Text = oKey;
-            txtValue.Text = oValue;
+            txtKey.Text = originalKey;
+            txtValue.Text = originalValue;
         }
 
         private void btnClose_Click(object sender, EventArgs e)
