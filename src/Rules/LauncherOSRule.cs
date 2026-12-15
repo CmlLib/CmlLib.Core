@@ -81,4 +81,7 @@ public class LauncherOSRule
 
     [JsonPropertyName("version")]
     public string? Version { get; set; }
+
+    [JsonPropertyName("versionRange")]
+    public LauncherOSVersionRange? VersionRange { get; set; }
 }
