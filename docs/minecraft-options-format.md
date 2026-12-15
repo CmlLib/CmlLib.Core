@@ -21,9 +21,12 @@ Decode a value only when an operation needs its type.
 ### Editing an existing file in CmlLib
 
 - Preserve unknown keys, blank lines, duplicate entries and their order.
-- Keep a line without a colon verbatim. Distinguish it from a key with an
-  empty value, which retains its trailing colon.
-- Look up and update the last occurrence of a duplicate key. Append new keys.
+- Preserve lines without a colon verbatim and skip them during lookups and
+  updates. A line containing only `key` leaves the option undefined, while
+  `key:` defines an empty value.
+- Look up and update the last matching line with a colon. Append new keys.
+- Reject CR and LF in keys and raw values. Colons are valid only in values.
+  JSON strings can contain escaped line breaks.
 - Write each entry on its own line and truncate the destination. A shorter
   replacement must leave no old lines behind.
 
@@ -41,11 +44,16 @@ versions listed below.
 | --- | --- | --- | --- |
 | 1.0–1.6.1 | Splits at every colon and reads the second field for `lastServer` | JVM default | JVM default |
 | 1.6.2–1.9.4 | Still splits at every colon, but takes the full suffix for selected keys such as `lastServer` | JVM default | JVM default |
-| 1.10–1.11.2 | Splits once at the first colon | JVM default | JVM default |
-| 1.12–1.14.4 | Splits once at the first colon | JVM default | UTF-8 |
+| 1.10–1.11.2 | Omits empty fields and limits the result to two fields | JVM default | JVM default |
+| 1.12–1.14.4 | Omits empty fields and limits the result to two fields | JVM default | UTF-8 |
 | 1.15–26.4 | Splits once at the first colon | UTF-8 | UTF-8 |
 
-For example, CmlLib preserves the port in `lastServer:example.invalid:25565`.
+In 1.10–1.14.4, the reader skips `key:` because no value remains after
+empty fields are omitted. It reads `key::two` as `two`. From 1.15 onward,
+the reader retains the empty value in `key:` and the leading colon in
+`key::two`, matching CmlLib.
+
+CmlLib preserves the port in `lastServer:example.invalid:25565`.
 A 1.0 client reads only `example.invalid` from that line. Preserving the
 entire value allows a later client to read it.
 
@@ -69,7 +77,9 @@ different formats.
 | `incompatibleResourcePacks` | 1.8.8 onward | `incompatibleResourcePacks:[]` uses the same array format. |
 | `key_key.forward` | 1.0–1.12.2 | `key_key.forward:17` stores an integer key code. |
 | `key_key.forward` | 1.13 onward | `key_key.forward:key.keyboard.w` stores a key identifier. |
-| `renderClouds` | 1.8–1.16.5 | The writer explicitly emits `true`, `fast` or `false`. A boolean reader cannot cover all three. |
+| `renderClouds` | 1.8 | The writer emits a boolean. The reader treats `fast` as `false`. |
+| `renderClouds` | 1.8.1–1.18.2 | The writer explicitly emits `true`, `fast` or `false`. A boolean reader cannot cover all three. |
+| `renderClouds` | 1.19 onward | The client uses the codec for the cloud mode option. |
 | `soundDevice` | 1.18–1.18.2 | `soundDevice:USB Audio` stores plain text. |
 | `soundDevice` | 1.19 onward | `soundDevice:"USB Audio"` stores a JSON string. Even a single word or an empty string requires quotes. |
 

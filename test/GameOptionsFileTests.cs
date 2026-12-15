@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using CmlLib.Core.Utils;
@@ -6,6 +7,87 @@ namespace CmlLib.Core.Test;
 
 public class GameOptionsFileTests
 {
+    // Representative excerpts from the option formats used by each client generation.
+    [Theory]
+    [InlineData("music:1.0\r\nmouseSensitivity:0.500\r\nskin:Sample Pack.zip\r\nlastServer:\r\nkey_key.forward:17\r\n", Label = "1.0")]
+    [InlineData("skin:Default\nmouseSensitivity:0.500\nlastServer:example.invalid:25565\nlang:en_US", Label = "1.6.4")]
+    [InlineData("mouseSensitivity:0.500\r\nresourcePacks:[\"a,b.zip\",\"Sample Pack.zip\"]\r\nkey_key.forward:17", Label = "1.7.2")]
+    [InlineData("renderClouds:fast\nmouseSensitivity:0.500\nincompatibleResourcePacks:[]\n", Label = "1.8.9")]
+    [InlineData("version:1343\r\nmouseSensitivity:0.500\r\nlang:en_us\r\nkey_key.forward:17\r\n", Label = "1.12.2")]
+    [InlineData("version:1519\nfullscreenResolution:1920x1080@60:24\nkey_key.forward:key.keyboard.w\nmouseSensitivity:0.500", Label = "1.13")]
+    [InlineData("soundDevice:USB Audio\r\nmouseSensitivity:0.500\r\nlastServer:[2001:db8::1]:25565\r\n", Label = "1.18.2")]
+    [InlineData("soundDevice:\"USB A\\u0026B \\\"DAC\\\"\"\nmouseSensitivity:0.500\nresourcePacks:[\"file/한 글.zip\"]\n", Label = "1.19")]
+    [InlineData("cloudRange:32\nsoundDevice:\"\"\nmouseSensitivity:0.500\nsprintWindow:7\n", Label = "1.21.11")]
+    [InlineData("preferredGraphicsBackend:\"auto\"\r\nmouseSensitivity:0.500\r\nweatherRadius:10\r\nlastServer:", Label = "26.4")]
+    public void SavingChangesOnlyTheSelectedValueAcrossVanillaFormats(string original)
+    {
+        WithTempFile(path =>
+        {
+            File.WriteAllText(path, original);
+            var expected = File.ReadAllLines(path);
+            var file = GameOptionsFile.ReadFrom(path);
+            Assert.Equal(0.5, file.GetValueAsDouble("mouseSensitivity"));
+
+            file.SaveTo(path);
+            Assert.Equal(expected, File.ReadAllLines(path));
+
+            file.SetValue("mouseSensitivity", 0.75);
+            file.SaveTo(path);
+
+            expected[Array.IndexOf(expected, "mouseSensitivity:0.500")] = "mouseSensitivity:0.75";
+            Assert.Equal(expected, File.ReadAllLines(path));
+            Assert.Equal(0.75, GameOptionsFile.ReadFrom(path).GetValueAsDouble("mouseSensitivity"));
+        });
+    }
+
+    [Fact]
+    public void UpdatingAndAppendingPreserveUnrelatedLinesVerbatim()
+    {
+        WithTempFile(path =>
+        {
+            string[] original =
+            [
+                "lang:first",
+                "mod.setting:  raw: value  ",
+                "",
+                "lang",
+                "LANG:keep",
+                "lang:en_us",
+                "resourcePacks:[invalid json]",
+                "soundDevice:\"USB A\\u0026B\"",
+                "  spaced key  :  \"quoted value\"  ",
+                "lastServer:"
+            ];
+            File.WriteAllLines(path, original);
+
+            var file = GameOptionsFile.ReadFrom(path);
+            file.SetRawValue("lang", "ko_kr");
+            file.SetValue("fullscreen", true);
+            file.SaveTo(path);
+
+            var expected = original.ToList();
+            expected[expected.IndexOf("lang:en_us")] = "lang:ko_kr";
+            expected.Add("fullscreen:true");
+            Assert.Equal(expected, File.ReadAllLines(path));
+        });
+    }
+
+    [Fact]
+    public void EditingLegacyOptionsPreservesTheSelectedEncoding()
+    {
+        WithTempFile(path =>
+        {
+            var encoding = CodePagesEncodingProvider.Instance.GetEncoding(949)!;
+            File.WriteAllLines(path, ["skin:한글 Pack.zip", "guiScale:1"], encoding);
+
+            var file = GameOptionsFile.ReadFrom(path, encoding);
+            file.SetValue("guiScale", 2);
+            file.SaveTo(path, encoding);
+
+            Assert.Equal(new[] { "skin:한글 Pack.zip", "guiScale:2" }, File.ReadAllLines(path, encoding));
+        });
+    }
+
     [Fact]
     public void ReadFromAppliesTheByteLimitWithDefaultAndExplicitEncodings()
     {
@@ -29,6 +111,57 @@ public class GameOptionsFileTests
     }
 
     [Fact]
+    public void SetRawValueRejectsNullWithoutAddingOrChangingEntries()
+    {
+        var file = new GameOptionsFile();
+        file.SetRawValue("key", string.Empty);
+
+        Assert.Throws<ArgumentNullException>("value", () => file.SetRawValue("key", null!));
+        Assert.Throws<ArgumentNullException>("value", () => file.SetRawValue("other", null!));
+
+        Assert.Single(file.Entries);
+        Assert.Equal(string.Empty, file.GetRawString("key"));
+    }
+
+    [Fact]
+    public void RawValuesAllowColonsAndLiteralBackslashSequences()
+    {
+        const string value = @"example.invalid:25565\r\n";
+        var file = new GameOptionsFile();
+        file.SetRawValue("lastServer", value);
+
+        Assert.Equal(value, file.GetRawString("lastServer"));
+    }
+
+    [Theory]
+    [InlineData("\r")]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void SetRawValueRejectsLineBreaksWithoutChangingEntries(string lineBreak)
+    {
+        var file = new GameOptionsFile();
+        file.SetRawValue("lang", "en_us");
+        var value = "ko_kr" + lineBreak + "fullscreen:true";
+
+        Assert.Throws<ArgumentException>("value", () => file.SetRawValue("lang", value));
+        Assert.Throws<ArgumentException>("value", () => file.SetRawValue("other", value));
+        Assert.Single(file.Entries);
+        Assert.Equal("en_us", file["lang"]);
+    }
+
+    [Theory]
+    [InlineData("lang:extra")]
+    [InlineData("lang\rextra")]
+    [InlineData("lang\nextra")]
+    public void SetRawValueRejectsSeparatorsInKeys(string key)
+    {
+        var file = new GameOptionsFile();
+
+        Assert.Throws<ArgumentException>("key", () => file.SetRawValue(key, "value"));
+        Assert.Empty(file.Entries);
+    }
+
+    [Fact]
     public void RawStringsPreserveWhitespaceAndQuotesAsUtf8WithoutBom()
     {
         const string value = "  한글 \"Pack\"  ";
@@ -45,13 +178,13 @@ public class GameOptionsFileTests
     }
 
     [Fact]
-    public void GetStringAsJsonStringDecodesEscapesWithoutChangingRawValue()
+    public void GetJsonStringDecodesEscapesWithoutChangingRawValue()
     {
         const string raw = "\"USB A\\u0026B \\\"DAC\\\"\"";
         var file = new GameOptionsFile();
         file.SetRawValue("soundDevice", raw);
 
-        Assert.Equal("USB A&B \"DAC\"", file.GetStringAsJsonString("soundDevice"));
+        Assert.Equal("USB A&B \"DAC\"", file.GetJsonString("soundDevice"));
         Assert.Equal(raw, file.GetRawString("soundDevice"));
     }
 
@@ -65,18 +198,18 @@ public class GameOptionsFileTests
         file.SetJsonString("soundDevice", value);
 
         Assert.StartsWith("\"", file.GetRawString("soundDevice"));
-        Assert.Equal(value, file.GetStringAsJsonString("soundDevice"));
+        Assert.Equal(value, file.GetJsonString("soundDevice"));
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("USB Audio")]
-    public void GetStringAsJsonStringRejectsInvalidJson(string raw)
+    public void GetJsonStringRejectsInvalidJson(string raw)
     {
         var file = new GameOptionsFile();
         file.SetRawValue("soundDevice", raw);
 
-        Assert.ThrowsAny<JsonException>(() => file.GetStringAsJsonString("soundDevice"));
+        Assert.ThrowsAny<JsonException>(() => file.GetJsonString("soundDevice"));
     }
 
     [Fact]
@@ -87,6 +220,29 @@ public class GameOptionsFileTests
         file.SetValue("resourcePacks", packs);
 
         Assert.Equal(packs, file.GetStringArray("resourcePacks"));
+    }
+
+    [Fact]
+    public void DoubleValuesUseADecimalPointUnderACommaDecimalCulture()
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            var file = new GameOptionsFile();
+            file.SetRawValue("gamma", "1.25");
+            Assert.Equal(1.25, file.GetValueAsDouble("gamma"));
+
+            file.SetRawValue("gamma", "1,25");
+            Assert.Throws<FormatException>(() => file.GetValueAsDouble("gamma"));
+
+            file.SetValue("gamma", 1.25);
+            Assert.Equal("1.25", file.GetRawString("gamma"));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
     }
 
     [Fact]
@@ -153,7 +309,10 @@ public class GameOptionsFileTests
             File.WriteAllLines(path, lines);
 
             var file = GameOptionsFile.ReadFrom(path);
-            Assert.Null(file.GetRawString("flag"));
+            Assert.False(file.ContainsKey("flag"));
+            Assert.False(file.ContainsKey(""));
+            Assert.Throws<KeyNotFoundException>(() => file.GetRawString("flag"));
+            Assert.True(file.ContainsKey("empty"));
             Assert.Equal("", file.GetRawString("empty"));
             Assert.Equal("null", file.GetRawString("literal"));
 
@@ -161,6 +320,43 @@ public class GameOptionsFileTests
             file.SaveTo(path);
 
             Assert.Equal(new[] { "flag", "", "empty:", "literal:null", "key:new" }, File.ReadAllLines(path));
+        });
+    }
+
+    [Fact]
+    public void GettersTreatLinesWithoutAColonAsMissingKeys()
+    {
+        WithTempFile(path =>
+        {
+            File.WriteAllText(path, "key");
+            var file = GameOptionsFile.ReadFrom(path);
+
+            Assert.Throws<KeyNotFoundException>(() => file["key"]);
+            Assert.Throws<KeyNotFoundException>(() => file.GetJsonString("key"));
+            Assert.Throws<KeyNotFoundException>(() => file.GetStringArray("key"));
+            Assert.Throws<KeyNotFoundException>(() => file.GetValueAsInt("key"));
+            Assert.Throws<KeyNotFoundException>(() => file.GetValueAsDouble("key"));
+            Assert.Throws<KeyNotFoundException>(() => file.GetValueAsBool("key"));
+        });
+    }
+
+    [Fact]
+    public void UpdatesSkipLinesWithoutAColonAndAppendMissingOptions()
+    {
+        WithTempFile(path =>
+        {
+            File.WriteAllLines(path, ["key:1", "key:2", "key", "flag"]);
+            var file = GameOptionsFile.ReadFrom(path);
+            Assert.Equal(2, file.GetValueAsInt("key"));
+
+            file.SetValue("key", 3);
+            file.SetValue("flag", true);
+            file.SaveTo(path);
+
+            Assert.Equal(new[] { "key:1", "key:3", "key", "flag", "flag:true" }, File.ReadAllLines(path));
+            var saved = GameOptionsFile.ReadFrom(path);
+            Assert.Equal(3, saved.GetValueAsInt("key"));
+            Assert.True(saved.GetValueAsBool("flag"));
         });
     }
 

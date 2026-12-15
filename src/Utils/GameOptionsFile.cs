@@ -9,6 +9,9 @@ public class GameOptionsFile
 {
     public const int MaxOptionFileLength = 1024 * 1024;
 
+    private static readonly char[] InvalidKeyCharacters = [':', '\r', '\n'];
+    private static readonly char[] LineBreakCharacters = ['\r', '\n'];
+
     public static GameOptionsFile ReadFrom(
         string filepath,
         long maxOptionFileLength = MaxOptionFileLength)
@@ -55,7 +58,7 @@ public class GameOptionsFile
         return new(key, value);
     }
 
-    public string? this[string key] => GetRawString(key);
+    public string this[string key] => GetRawString(key);
     public IReadOnlyList<KeyValuePair<string, string?>> Entries => options.AsReadOnly();
 
     private readonly List<KeyValuePair<string, string?>> options = new();
@@ -65,8 +68,8 @@ public class GameOptionsFile
         if (key == null)
             throw new ArgumentNullException(nameof(key));
 
-        // Preserve duplicate lines, but use the last occurrence for lookups and edits.
-        return options.FindLastIndex(entry => entry.Key == key);
+        // A null value marks a line without a colon. An empty string is a valid value.
+        return options.FindLastIndex(entry => entry.Value != null && entry.Key == key);
     }
 
     public bool ContainsKey(string key)
@@ -74,32 +77,24 @@ public class GameOptionsFile
         return FindOptionIndex(key) >= 0;
     }
 
-    public string? GetRawString(string key)
+    public string GetRawString(string key)
     {
         var index = FindOptionIndex(key);
         if (index < 0)
             throw new KeyNotFoundException($"The given key '{key}' was not present in the collection.");
 
-        return options[index].Value;
+        return options[index].Value!;
     }
 
-    public string? GetStringAsJsonString(string key)
+    public string? GetJsonString(string key)
     {
-        string? value = GetRawString(key);
-        if (value == null)
-            return null;
-
-        using var document = JsonDocument.Parse(value);
+        using var document = JsonDocument.Parse(GetRawString(key));
         return document.RootElement.GetString();
     }
 
-    public string[]? GetStringArray(string key)
+    public string[] GetStringArray(string key)
     {
-        string? value = GetRawString(key);
-        if (value == null)
-            return null;
-        
-        using var document = JsonDocument.Parse(value);
+        using var document = JsonDocument.Parse(GetRawString(key));
         return document.RootElement
             .EnumerateArray()
             .Select(x => x.GetString() ?? throw new JsonException())
@@ -108,34 +103,30 @@ public class GameOptionsFile
 
     public int GetValueAsInt(string key)
     {
-        string? value = GetRawString(key);
-        if (value == null)
-            return 0;
-        
-        return int.Parse(value, CultureInfo.InvariantCulture);
+        return int.Parse(GetRawString(key), CultureInfo.InvariantCulture);
     }
 
     public double GetValueAsDouble(string key)
     {
-        string? value = GetRawString(key);
-        if (value == null)
-            return 0;
-        
-        return double.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
+        return double.Parse(GetRawString(key), NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
     public bool GetValueAsBool(string key)
     {
-        string? value = GetRawString(key);
-        if (value == null)
-            return false;
-         
-        return bool.Parse(value);
+        return bool.Parse(GetRawString(key));
     }
 
     public void SetRawValue(string key, string value)
     {
+        if (value == null)
+            throw new ArgumentNullException(nameof(value));
+        if (value.IndexOfAny(LineBreakCharacters) >= 0)
+            throw new ArgumentException("Raw option values cannot contain line breaks.", nameof(value));
+
         var index = FindOptionIndex(key);
+        if (key.IndexOfAny(InvalidKeyCharacters) >= 0)
+            throw new ArgumentException("Option keys cannot contain colons or line breaks.", nameof(key));
+
         var entry = new KeyValuePair<string, string?>(key, value);
         if (index < 0)
             options.Add(entry);

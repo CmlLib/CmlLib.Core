@@ -30,13 +30,19 @@ namespace CmlLibWinFormSample
 
         private void ShowEntries(GameOptionsFile file)
         {
+            var effectiveEntries = file.Entries
+                .Where(entry => entry.Value != null)
+                .Reverse()
+                .DistinctBy(entry => entry.Key, StringComparer.Ordinal)
+                .Reverse();
+
             listView1.Items.Clear();
-            foreach (var item in file.Entries)
+            foreach (var item in effectiveEntries)
             {
                 listView1.Items.Add(new ListViewItem(new []
                 {
                     item.Key,
-                    item.Value ?? string.Empty
+                    item.Value!
                 }));
             }
         }
@@ -60,7 +66,7 @@ namespace CmlLibWinFormSample
                 return;
 
             var key = listView1.SelectedItems[0].Text;
-            OpenPanel(key, optionFile.GetRawString(key) ?? string.Empty, false);
+            OpenPanel(key, optionFile.GetRawString(key), false);
         }
 
         private void btnSave_Click(object sender, EventArgs e)
@@ -94,7 +100,16 @@ namespace CmlLibWinFormSample
 
             if (txtKey.Enabled || txtValue.Text != originalValue)
             {
-                optionFile.SetRawValue(txtKey.Text, txtValue.Text);
+                try
+                {
+                    optionFile.SetRawValue(txtKey.Text, txtValue.Text);
+                }
+                catch (ArgumentException ex)
+                {
+                    MessageBox.Show(this, ex.Message, "Invalid option", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
                 ShowEntries(optionFile);
             }
 
