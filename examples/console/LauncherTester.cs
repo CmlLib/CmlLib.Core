@@ -122,9 +122,6 @@ public class LauncherTester
     public int AliveTimeSec = 30;
     public string OutputDirectory = "./outputs";
 
-    private StreamWriter? currentOutputStream;
-    private string? currentOutputPath;
-
     public async Task Start()
     {
         prepareOutputs();
@@ -159,14 +156,9 @@ public class LauncherTester
         return Path.Combine(OutputDirectory, Id, targetVersion + ".log");
     }
 
-    private string getCrashedOutputPath(string targetVersion)
-    {
-        return Path.Combine(OutputDirectory, Id, targetVersion + ".crash.log");
-    }
-
     private async Task startTest(string version)
     {
-        prepareOutput(version);
+        var started = DateTime.Now;
 
         InstallerProgressChangedEventArgs? lastFileProgress = null;
         ByteProgress lastByteProgress = new();
@@ -189,76 +181,7 @@ public class LauncherTester
             Console.WriteLine($"Progress: {version} {lastFileProgress?.ProgressedTasks} / {lastFileProgress?.TotalTasks}, {percent}%");
         }
 
-        var process = await launcherTask;
-        Console.WriteLine(process.StartInfo.FileName);
-        Console.WriteLine(process.StartInfo.Arguments);
-        writeOutput(process.StartInfo.FileName);
-        writeOutput(process.StartInfo.Arguments);
-
-        Console.WriteLine($"Launch: {version}");
-        var processWrapper = new ProcessWrapper(process);
-        processWrapper.OutputReceived += (sender, msg) =>
-        {
-            Console.WriteLine(msg);
-            writeOutput(msg);
-        };
-        processWrapper.StartWithEvents();
-        var processTask = processWrapper.WaitForExitTaskAsync();
-        await Task.WhenAny(processTask, Task.Delay(AliveTimeSec * 1000));
-
-        if (process.HasExited)
-        {
-            Console.WriteLine($"Crashed: {version}");
-            completeCrashedOutput(version);
-        }
-        else
-        {
-            process.Kill();
-            writeOutput($"!!! Success: has been alive for {AliveTimeSec}, kill it");
-            Console.WriteLine($"Success: {version}, has been alive for {AliveTimeSec} seconds");
-            completeSuccessfulOutput(version);
-        }
-    }
-
-    private void prepareOutput(string version)
-    {
-        currentOutputPath = Path.GetTempFileName();
-        Directory.CreateDirectory(Path.GetDirectoryName(currentOutputPath)!);
-        currentOutputStream = new StreamWriter(File.Create(currentOutputPath)); 
-
-        writeOutput($"!!! Test: {Id}/{version}, {DateTime.Now}");
-    }
-
-    private void writeOutput(string msg)
-    {
-        if (currentOutputStream == null)
-            return;
-        currentOutputStream.WriteLine(msg);
-    }
-
-    private void completeSuccessfulOutput(string version)
-    {
-        if (string.IsNullOrEmpty(currentOutputPath))
-            return;
-        if (currentOutputStream == null)
-            return;
-
-        currentOutputStream.Flush();
-        currentOutputStream.Dispose();
-        Directory.CreateDirectory(Path.GetDirectoryName(getOutputPath(version))!);
-        File.Move(currentOutputPath, getOutputPath(version));
-    }
-
-    private void completeCrashedOutput(string version)
-    {
-        if (string.IsNullOrEmpty(currentOutputPath))
-            return;
-        if (currentOutputStream == null)
-            return;
-
-        currentOutputStream.Flush();
-        currentOutputStream.Dispose();
-        Directory.CreateDirectory(Path.GetDirectoryName(getCrashedOutputPath(version))!);
-        File.Move(currentOutputPath, getCrashedOutputPath(version), true);
+        using var process = await launcherTask;
+        await LauncherTestRun.RunAsync(process, Id, version, started, AliveTimeSec, getOutputPath(version));
     }
 }

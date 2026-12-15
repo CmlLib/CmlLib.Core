@@ -33,6 +33,7 @@
     </ItemGroup>
     
     <ItemGroup>
+      <Compile Include="../examples/console/LauncherTestRun.cs" Link="LauncherTestRun.cs" />
       <ProjectReference Include="../src/CmlLib.Core.csproj" />
     </ItemGroup>
 </Project>
