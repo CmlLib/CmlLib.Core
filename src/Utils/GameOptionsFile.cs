@@ -1,10 +1,11 @@
 ﻿using System.Collections;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 namespace CmlLib.Core.Utils;
 
-public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
+public class GameOptionsFile : IEnumerable<KeyValuePair<string, string?>>
 {
     public static readonly int MaxOptionFileLength = 1024 * 1024; // 1MB
 
@@ -20,7 +21,7 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
         if (fileinfo.Length > MaxOptionFileLength)
             throw new IOException("File is too big");
 
-        var optionDict = new Dictionary<string, string?>();
+        var optionFile = new GameOptionsFile { FilePath = filepath };
 
         using (var fs = fileinfo.OpenRead())
         using (var reader = new StreamReader(fs, encoding))
@@ -29,57 +30,75 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
             while ((line = reader.ReadLine()) != null)
             {
                 if (!line.Contains(":"))
-                    optionDict[line] = null;
+                    optionFile.options.Add(new KeyValuePair<string, string?>(line, null));
                 else
                 {
                     var keyvalue = FromKeyValueString(line);
-                    optionDict[keyvalue.Key] = keyvalue.Value;
+                    optionFile.options.Add(new KeyValuePair<string, string?>(keyvalue.Key, keyvalue.Value));
                 }
             }
         }
 
-        return new GameOptionsFile(optionDict, filepath);
+        return optionFile;
     }
     
     public static KeyValuePair<string, string> FromKeyValueString(string keyvalue)
     {
-        var spliter = ':';
-        var spliterIndex = keyvalue.IndexOf(spliter);
+        if (keyvalue == null)
+            throw new ArgumentNullException(nameof(keyvalue));
 
-        var key = keyvalue.Substring(0, spliterIndex);
-        var value = keyvalue.Substring(spliterIndex + 1);
+        var separatorIndex = keyvalue.IndexOf(':');
+        if (separatorIndex < 0)
+            throw new ArgumentException(
+                "The option must contain a ':' separator.", nameof(keyvalue));
+
+        var key = keyvalue.Substring(0, separatorIndex);
+        var value = keyvalue.Substring(separatorIndex + 1);
 
         return new KeyValuePair<string, string>(key, value);
     }
 
     public string? this[string key] => GetRawValue(key);
     public string? FilePath { get; private set; }
-    private readonly Dictionary<string, string?> options;
+    private readonly List<KeyValuePair<string, string?>> options;
 
     public GameOptionsFile()
     {
-        this.options = new Dictionary<string, string?>();
+        this.options = new List<KeyValuePair<string, string?>>();
     }
     
     public GameOptionsFile(Dictionary<string, string?> options)
     {
-        this.options = options;
+        this.options = options.ToList();
     }
     
     public GameOptionsFile(Dictionary<string, string?> options, string path)
+        : this(options)
     {
-        this.options = options;
         this.FilePath = path;
+    }
+
+    private int FindOptionIndex(string key)
+    {
+        if (key == null)
+            throw new ArgumentNullException(nameof(key));
+
+        // Preserve duplicate lines, but use the last occurrence for lookups and edits.
+        return options.FindLastIndex(entry => entry.Key == key);
     }
 
     public bool ContainsKey(string key)
     {
-        return options.ContainsKey(key);
+        return FindOptionIndex(key) >= 0;
     }
 
     public string? GetRawValue(string key)
     {
-        return options[key];
+        var index = FindOptionIndex(key);
+        if (index < 0)
+            throw new KeyNotFoundException($"The given key '{key}' was not present in the collection.");
+
+        return options[index].Value;
     }
 
     public string? GetValueAsString(string key)
@@ -96,12 +115,10 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
         if (value == null)
             return null;
         
-        return value
-            .Trim()
-            .TrimStart('[')
-            .TrimEnd(']')
-            .Split(',')
-            .Select(x => x.Trim().Trim('\"'))
+        using var document = JsonDocument.Parse(value);
+        return document.RootElement
+            .EnumerateArray()
+            .Select(x => x.GetString() ?? throw new JsonException())
             .ToArray();
     }
 
@@ -111,7 +128,7 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
         if (value == null)
             return 0;
         
-        return int.Parse(value);
+        return int.Parse(value, CultureInfo.InvariantCulture);
     }
 
     public double GetValueAsDouble(string key)
@@ -120,7 +137,7 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
         if (value == null)
             return 0;
         
-        return double.Parse(value);
+        return double.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
     public bool GetValueAsBool(string key)
@@ -134,7 +151,12 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
 
     public void SetRawValue(string key, string value)
     {
-        options[key] = value;
+        var index = FindOptionIndex(key);
+        var entry = new KeyValuePair<string, string?>(key, value);
+        if (index < 0)
+            options.Add(entry);
+        else
+            options[index] = entry;
     }
 
     public void SetValue(string key, string value)
@@ -144,7 +166,7 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
 
     public void SetValue(string key, int value)
     {
-        SetRawValue(key, value.ToString());
+        SetRawValue(key, value.ToString(CultureInfo.InvariantCulture));
     }
 
     public void SetValue(string key, double value)
@@ -159,13 +181,21 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
 
     public void SetValue(string key, string[] array)
     {
-        var arrayNotation = string.Join(",", array.Select(x => $"\"{x}\""));
-        SetRawValue(key, $"[{arrayNotation}]");
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartArray();
+            foreach (var item in array)
+                writer.WriteStringValue(item ?? string.Empty);
+            writer.WriteEndArray();
+        }
+
+        SetRawValue(key, Encoding.UTF8.GetString(stream.ToArray()));
     }
 
     public void SetValue(string key, object obj)
     {
-        var str = obj.ToString();
+        var str = Convert.ToString(obj, CultureInfo.InvariantCulture);
         if (str == null)
             return;
         SetValue(key, str);
@@ -195,7 +225,7 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
 
     public void Save(string path, Encoding encoding)
     {
-        using (var fs = File.OpenWrite(path))
+        using (var fs = File.Create(path))
         using (var writer = new StreamWriter(fs, encoding))
         {
             foreach (KeyValuePair<string, string?> keyvalue in options)
@@ -211,11 +241,8 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
         }
     }
 
-    private string ToKeyValueString(string key, string value, bool useHandleEmpty = true)
+    private static string ToKeyValueString(string key, string value)
     {
-        if (useHandleEmpty)
-            value = handleEmpty(value);
-
         return key + ":" + value;
     }
     
@@ -226,7 +253,7 @@ public class GameOptionsFile : IEnumerable<KeyValuePair<string, string>>
         return value;
     }
 
-    public IEnumerator<KeyValuePair<string, string>> GetEnumerator()
+    public IEnumerator<KeyValuePair<string, string?>> GetEnumerator()
     {
         return options.GetEnumerator();
     }
