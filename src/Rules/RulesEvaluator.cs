@@ -29,7 +29,7 @@ public class RulesEvaluator : IRulesEvaluator
 
         bool isArchMatched = true;
         if (!string.IsNullOrEmpty(rule.OS?.Arch))
-            isArchMatched = rule.OS?.Arch == getArchForRule(context.OS?.Arch);
+            isArchMatched = getArchForRule(rule.OS?.Arch) == getArchForRule(context.OS?.Arch);
 
         bool isVersionMatched = true;
         if (string.IsNullOrEmpty(context.OS?.Version))
