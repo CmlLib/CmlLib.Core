@@ -44,11 +44,14 @@ public class LegacyJavaFileExtractor : IFileExtractor
         var javaBinaryPath = _javaPathResolver.GetJavaBinaryPath(JavaVersion, rulesContext);
         var javaBinaryDir = _javaPathResolver.GetJavaDirPath(JavaVersion, rulesContext);
 
-        var javaUrl = await GetJavaUrlAsync(cancellationToken);
+        var (javaUrl, sha1) = await getJavaArchiveAsync(rulesContext.OS, cancellationToken);
+        if (string.IsNullOrWhiteSpace(sha1))
+            throw new InvalidDataException("Legacy Java archive metadata is missing its SHA-1 digest.");
+
         return new GameFile("jre.lzma")
         {
             Path = Path.Combine(Path.GetTempPath(), "jre.lzma"),
-            Hash = "0", // since the file is temporary it should be always downloaded again
+            Hash = sha1.ToLowerInvariant(),
             Url = javaUrl,
             UpdateTask = 
             [
@@ -60,27 +63,29 @@ public class LegacyJavaFileExtractor : IFileExtractor
 
     public async Task<string> GetJavaUrlAsync(CancellationToken cancellationToken)
     {
+        var archive = await getJavaArchiveAsync(LauncherOSRule.Current, cancellationToken);
+        return archive.Url;
+    }
+
+    private async Task<(string Url, string? Sha1)> getJavaArchiveAsync(
+        LauncherOSRule os,
+        CancellationToken cancellationToken)
+    {
         using var res = await _httpClient.GetAsync(
             MojangServer.LauncherMeta, 
             HttpCompletionOption.ResponseHeadersRead, 
             cancellationToken);
         var resStr = await res.Content.ReadAsStringAsync();
-        return parseLauncherMetadata(resStr);
-    }
+        using var jsonDocument = JsonDocument.Parse(resStr);
+        var jre = jsonDocument.RootElement
+            .GetPropertyOrNull(os.Name ?? string.Empty)?
+            .GetPropertyOrNull(os.Arch ?? string.Empty)?
+            .GetPropertyOrNull("jre");
 
-    private string parseLauncherMetadata(string json)
-    {
-        using var jsonDocument = JsonDocument.Parse(json);
-        var root = jsonDocument.RootElement;
+        var url = jre?.GetPropertyValue("url");
+        if (string.IsNullOrEmpty(url))
+            throw new PlatformNotSupportedException("Downloading JRE for the requested platform is not supported. Set JavaPath manually.");
 
-        var javaUrl = root
-            .GetPropertyOrNull(LauncherOSRule.Current.Name ?? string.Empty)?
-            .GetPropertyOrNull(LauncherOSRule.Current.Arch ?? string.Empty)?
-            .GetPropertyOrNull("jre")?
-            .GetPropertyValue("url");
-
-        if (string.IsNullOrEmpty(javaUrl))
-            throw new PlatformNotSupportedException("Downloading JRE on current OS is not supported. Set JavaPath manually.");
-        return javaUrl;
+        return (url, jre?.GetPropertyValue("sha1"));
     }
 }
