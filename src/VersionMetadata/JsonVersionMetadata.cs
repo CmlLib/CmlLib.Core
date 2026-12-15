@@ -73,7 +73,7 @@ public abstract class JsonVersionMetadata : IVersionMetadata
         else
         {
             using var fs = createVersionJsonFileStream(path);
-            using var piped = new PipedStream(versionStream, fs, writeToEndOnClose: true);
+            using var piped = new PipedStream(versionStream, fs);
             return JsonVersionParser.ParseFromJsonStream(piped, new JsonVersionParserOptions());
         }
     }

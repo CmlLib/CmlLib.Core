@@ -55,9 +55,13 @@ public class MinecraftJavaManifestResolver
         return list;
     }
 
-    public async Task<IEnumerable<MinecraftJavaManifestMetadata>> GetManifestsForOS(string os)
+    public Task<IEnumerable<MinecraftJavaManifestMetadata>> GetManifestsForOS(string os) =>
+        GetManifestsForOS(os, CancellationToken.None);
+
+    internal async Task<IEnumerable<MinecraftJavaManifestMetadata>> GetManifestsForOS(
+        string os, CancellationToken cancellationToken)
     {
-        using var json = await requestJsonManifest();
+        using var json = await requestJsonManifest(cancellationToken);
         var components = json.RootElement
             .GetPropertyOrNull(os)?
             .EnumerateObject();
@@ -68,10 +72,13 @@ public class MinecraftJavaManifestResolver
         return enumerateComponents(os, components).ToArray();
     }
 
-    private async Task<JsonDocument> requestJsonManifest()
+    private async Task<JsonDocument> requestJsonManifest(CancellationToken cancellationToken = default)
     {
-        using var stream = await _httpClient.GetStreamAsync(ManifestServer);
-        return await JsonDocument.ParseAsync(stream);
+        using var response = await _httpClient.GetAsync(
+            ManifestServer, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var stream = await response.Content.ReadAsStreamAsync();
+        return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
     }
 
     private IEnumerable<MinecraftJavaManifestMetadata> enumerateComponents(string osName, IEnumerable<JsonProperty> components)
