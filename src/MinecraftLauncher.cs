@@ -56,11 +56,11 @@ public class MinecraftLauncher
             ?? throw new ArgumentException(nameof(parameters.VersionLoader) + " was null");
         JavaPathResolver = parameters.JavaPathResolver
             ?? throw new ArgumentException(nameof(parameters.JavaPathResolver) + " was null");
-        FileExtractors = parameters.FileExtractors
+        FileExtractors = parameters.ResolveFileExtractors()
             ?? throw new ArgumentException(nameof(parameters.FileExtractors) + " was null");
         GameInstaller = parameters.GameInstaller
             ?? throw new ArgumentException(nameof(parameters.GameInstaller) + " was null");
-        NativeLibraryExtractor = parameters.NativeLibraryExtractor
+        NativeLibraryExtractor = parameters.ResolveNativeLibraryExtractor()
             ?? throw new ArgumentException(nameof(parameters.NativeLibraryExtractor) + " was null");
         RulesEvaluator = parameters.RulesEvaluator
             ?? throw new ArgumentException(nameof(parameters.RulesEvaluator) + " was null");
