@@ -107,7 +107,7 @@ namespace CmlLibWinFormSample
                 return;
 
             sortOption = option;
-            this.Close();
+            DialogResult = DialogResult.OK;
         }
 
         private void btnPreset1_Click(object sender, EventArgs e)
