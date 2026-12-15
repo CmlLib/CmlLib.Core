@@ -182,6 +182,10 @@ public class LauncherTester
         }
 
         using var process = await launcherTask;
-        await LauncherTestRun.RunAsync(process, Id, version, started, AliveTimeSec, getOutputPath(version));
+        await LauncherTestRun.RunAsync(
+            process,
+            Id, version,
+            started, AliveTimeSec,
+            getOutputPath(version));
     }
 }

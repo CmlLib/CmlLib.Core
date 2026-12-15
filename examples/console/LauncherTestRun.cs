@@ -6,7 +6,10 @@ namespace CmlLibCoreSample;
 internal static class LauncherTestRun
 {
     public static async Task RunAsync(
-        Process process, string id, string version, DateTime started, int aliveTimeSec, string outputPath)
+        Process process,
+        string id, string version,
+        DateTime started, int aliveTimeSec,
+        string outputPath)
     {
         var tempPath = Path.GetTempFileName();
         bool crashed;

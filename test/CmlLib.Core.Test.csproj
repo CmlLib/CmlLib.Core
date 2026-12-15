@@ -20,6 +20,10 @@
     </PropertyGroup>
     
     <ItemGroup>
+        <Compile Include="../examples/console/LauncherTestRun.cs" Link="LauncherTestRun.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Moq" Version="4.21.0" />
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -33,7 +37,6 @@
     </ItemGroup>
     
     <ItemGroup>
-      <Compile Include="../examples/console/LauncherTestRun.cs" Link="LauncherTestRun.cs" />
       <ProjectReference Include="../src/CmlLib.Core.csproj" />
     </ItemGroup>
 </Project>
