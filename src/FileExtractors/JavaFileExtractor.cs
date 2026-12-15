@@ -27,11 +27,7 @@ public class JavaFileExtractor : IFileExtractor
         RulesEvaluatorContext rulesContext,
         CancellationToken cancellationToken)
     {
-        JavaVersion javaVersion;
-        if (string.IsNullOrEmpty(version.JavaVersion?.Component))
-            javaVersion = MinecraftJavaPathResolver.JreLegacyVersion;
-        else
-            javaVersion = version.JavaVersion;
+        var javaVersion = version.JavaVersion ?? MinecraftJavaPathResolver.JreLegacyVersion;
 
         var manifestResolver = new MinecraftJavaManifestResolver(_httpClient);
         manifestResolver.ManifestServer = JavaManifestServer;
@@ -63,31 +59,18 @@ public class JavaFileExtractor : IFileExtractor
             JavaVersion javaVersion,
             CancellationToken cancellationToken)
         {
-            var manifestUrl = await findManifestUrl(javaVersion);
+            var osName = MinecraftJavaManifestResolver.GetOSNameForJava(_rulesContext.OS);
+            var manifests = await _manifestResolver.GetManifestsForOS(osName);
+            var manifestUrl = manifests.FirstOrDefault(v => v.Component == javaVersion.Component)?.Metadata?.Url;
             if (string.IsNullOrEmpty(manifestUrl))
-                return Enumerable.Empty<GameFile>();
-                
+            {
+                throw new InvalidOperationException(
+                    $"Java runtime component '{javaVersion.Component}' is unavailable for {osName}.");
+            }
+
             var installPath = _javaPathResolver.GetJavaDirPath(javaVersion, _rulesContext);
             var files = await _manifestResolver.GetFilesFromManifest(manifestUrl, cancellationToken);
             return extractFiles(installPath, files);
-        }
-
-        private async ValueTask<string?> findManifestUrl(JavaVersion javaVersion)
-        {
-            var osName = MinecraftJavaManifestResolver.GetOSNameForJava(_rulesContext.OS);
-            var manifests = await _manifestResolver.GetManifestsForOS(osName);
-            var manifestUrl = findManifestUrlFromMetadatas(manifests, javaVersion.Component);
-
-            if (string.IsNullOrEmpty(manifestUrl) &&
-                javaVersion.Component != MinecraftJavaPathResolver.JreLegacyVersion.Component)
-                manifestUrl = findManifestUrlFromMetadatas(manifests, MinecraftJavaPathResolver.JreLegacyVersion.Component);
-
-            return manifestUrl;
-        }
-
-        private string? findManifestUrlFromMetadatas(IEnumerable<MinecraftJavaManifestMetadata> metadatas, string component)
-        {
-            return metadatas.FirstOrDefault(v => v.Component == component)?.Metadata?.Url;
         }
 
         private IEnumerable<GameFile> extractFiles(
