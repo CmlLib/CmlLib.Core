@@ -1,9 +1,65 @@
+using System.Text;
+using System.Text.Json;
 using CmlLib.Core.Utils;
 
 namespace CmlLib.Core.Test;
 
 public class GameOptionsFileTests
 {
+    [Fact]
+    public void RawStringsPreserveWhitespaceAndQuotesAsUtf8WithoutBom()
+    {
+        const string value = "  한글 \"Pack\"  ";
+        var path = Path.GetTempFileName();
+        try
+        {
+            var file = new GameOptionsFile();
+            file.SetRawValue("skin", value);
+            file.Save(path);
+
+            var expected = Encoding.UTF8.GetBytes($"skin:{value}{Environment.NewLine}");
+            Assert.Equal(expected, File.ReadAllBytes(path));
+            Assert.Equal(value, GameOptionsFile.ReadFile(path).GetRawValue("skin"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void GetValueAsJsonStringDecodesEscapesWithoutChangingRawValue()
+    {
+        const string raw = "\"USB A\\u0026B \\\"DAC\\\"\"";
+        var file = new GameOptionsFile();
+        file.SetRawValue("soundDevice", raw);
+
+        Assert.Equal("USB A&B \"DAC\"", file.GetValueAsJsonString("soundDevice"));
+        Assert.Equal(raw, file.GetRawValue("soundDevice"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Headphones")]
+    [InlineData("  USB A&B \"DAC\"\\한글\n  ")]
+    public void SetJsonStringAlwaysWritesAJsonString(string value)
+    {
+        var file = new GameOptionsFile();
+        file.SetJsonString("soundDevice", value);
+
+        Assert.StartsWith("\"", file.GetRawValue("soundDevice"));
+        Assert.Equal(value, file.GetValueAsJsonString("soundDevice"));
+    }
+
+    [Fact]
+    public void GetValueAsJsonStringRejectsUnquotedText()
+    {
+        var file = new GameOptionsFile();
+        file.SetRawValue("soundDevice", "USB Audio");
+
+        Assert.ThrowsAny<JsonException>(() => file.GetValueAsJsonString("soundDevice"));
+    }
+
     [Theory]
     [InlineData("key", "key", null)]
     [InlineData("key:", "key", "")]

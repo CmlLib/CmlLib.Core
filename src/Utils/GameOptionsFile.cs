@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace CmlLib.Core.Utils;
 
@@ -10,8 +11,7 @@ public class GameOptionsFile
 
     public static GameOptionsFile ReadFile(string filepath)
     {
-        // Default Encoding : OS 
-        return ReadFile(filepath, Encoding.Default);
+        return ReadFile(filepath, Encoding.UTF8);
     }
 
     public static GameOptionsFile ReadFile(string filepath, Encoding encoding)
@@ -75,12 +75,14 @@ public class GameOptionsFile
         return options[index].Value;
     }
 
-    public string? GetValueAsString(string key)
+    public string? GetValueAsJsonString(string key)
     {
         string? value = GetRawValue(key);
         if (value == null)
             return null;
-        return value.Trim().Trim('\"');
+
+        using var document = JsonDocument.Parse(value);
+        return document.RootElement.GetString();
     }
 
     public string[]? GetValueAsArray(string key)
@@ -133,9 +135,9 @@ public class GameOptionsFile
             options[index] = entry;
     }
 
-    public void SetValue(string key, string value)
+    public void SetJsonString(string key, string value)
     {
-        SetRawValue(key, handleEmpty(value));
+        SetRawValue(key, JsonValue.Create(value).ToJsonString());
     }
 
     public void SetValue(string key, int value)
@@ -194,12 +196,5 @@ public class GameOptionsFile
     private static string ToKeyValueString(string key, string value)
     {
         return key + ":" + value;
-    }
-    
-    private static string handleEmpty(string value)
-    {
-        if (value.Contains(" "))
-            value = "\"" + value + "\"";
-        return value;
     }
 }
