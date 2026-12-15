@@ -13,6 +13,17 @@ public static class Extensions
             return MVersionTypeConverter.Parse(version.Type);
     }
 
+    internal static string ResolveMainJarId(this IVersion version)
+    {
+        if (!string.IsNullOrEmpty(version.Jar))
+            return version.Jar;
+
+        if (version.Client != null || version.ParentVersion == null)
+            return version.Id;
+
+        return version.ParentVersion.MainJarId;
+    }
+
     public static T? GetInheritedProperty<T>(this IVersion self, Func<IVersion, T> prop)
     {
         foreach (var version in self.EnumerateToParent())
