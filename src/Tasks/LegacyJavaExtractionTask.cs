@@ -17,10 +17,25 @@ public class LegacyJavaExtractionTask : IUpdateTask
         if (string.IsNullOrEmpty(file.Path))
             throw new InvalidOperationException("file.Path was null");
 
-        // jre.lzma (file.Path) -> jre.zip -> /extracTo
-        var zipPath = Path.Combine(Path.GetTempPath(), "jre.zip");
-        SevenZipWrapper.DecompressFileLZMA(file.Path, zipPath);
-        SharpZipWrapper.Unzip(zipPath, ExtractTo, [], cancellationToken);
+        try
+        {
+            using var archive = File.OpenRead(file.Path);
+            var zipPath = Path.GetTempFileName();
+            try
+            {
+                SevenZipWrapper.DecompressFileLZMA(archive, zipPath);
+                SharpZipWrapper.Unzip(zipPath, ExtractTo, [], cancellationToken);
+            }
+            finally
+            {
+                File.Delete(zipPath);
+            }
+        }
+        finally
+        {
+            if (file.Path == file.TemporaryArchivePath)
+                File.Delete(file.Path);
+        }
 
         return new ValueTask();
     }
