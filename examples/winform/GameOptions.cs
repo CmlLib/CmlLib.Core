@@ -22,7 +22,7 @@ namespace CmlLibWinFormSample
 
         private void btnLoad_Click(object? sender, EventArgs? e)
         {
-            optionFile = GameOptionsFile.ReadFile(txtPath.Text);
+            optionFile = GameOptionsFile.ReadFrom(txtPath.Text);
             Path = txtPath.Text;
 
             foreach (var item in optionFile.Entries)
@@ -71,7 +71,7 @@ namespace CmlLibWinFormSample
                 optionFile.SetRawValue(item.Text, item.SubItems[1].Text);
             }
 
-            optionFile.Save(Path);
+            optionFile.SaveTo(Path);
         }
 
         private void OpenPanel(string key, string value, bool enableKey)

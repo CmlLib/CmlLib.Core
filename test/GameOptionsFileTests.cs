@@ -15,11 +15,11 @@ public class GameOptionsFileTests
         {
             var file = new GameOptionsFile();
             file.SetRawValue("skin", value);
-            file.Save(path);
+            file.SaveTo(path);
 
             var expected = Encoding.UTF8.GetBytes($"skin:{value}{Environment.NewLine}");
             Assert.Equal(expected, File.ReadAllBytes(path));
-            Assert.Equal(value, GameOptionsFile.ReadFile(path).GetRawValue("skin"));
+            Assert.Equal(value, GameOptionsFile.ReadFrom(path).GetRawValue("skin"));
         }
         finally
         {
@@ -65,14 +65,14 @@ public class GameOptionsFileTests
     [InlineData("key:", "key", "")]
     [InlineData("key:first:second", "key", "first:second")]
     [InlineData(":value", "", "value")]
-    public void ReadFileSplitsOnlyAtFirstColon(string line, string key, string? value)
+    public void ReadFromSplitsOnlyAtFirstColon(string line, string key, string? value)
     {
         var path = Path.GetTempFileName();
         try
         {
             File.WriteAllText(path, line);
 
-            var entry = Assert.Single(GameOptionsFile.ReadFile(path).Entries);
+            var entry = Assert.Single(GameOptionsFile.ReadFrom(path).Entries);
 
             Assert.Equal(key, entry.Key);
             Assert.Equal(value, entry.Value);
@@ -94,10 +94,10 @@ public class GameOptionsFileTests
             string[] lines = ["key:first", "", "key:last"];
             File.WriteAllLines(source, lines);
 
-            var file = GameOptionsFile.ReadFile(source);
+            var file = GameOptionsFile.ReadFrom(source);
             var entries = file.Entries;
             file.SetRawValue("key", "updated");
-            file.Save(destination);
+            file.SaveTo(destination);
 
             Assert.Equal("first", entries[0].Value);
             Assert.Null(entries[1].Value);

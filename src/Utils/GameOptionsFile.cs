@@ -9,12 +9,12 @@ public class GameOptionsFile
 {
     public static readonly int MaxOptionFileLength = 1024 * 1024; // 1MB
 
-    public static GameOptionsFile ReadFile(string filepath)
+    public static GameOptionsFile ReadFrom(string filepath)
     {
-        return ReadFile(filepath, Encoding.UTF8);
+        return ReadFrom(filepath, Encoding.UTF8);
     }
 
-    public static GameOptionsFile ReadFile(string filepath, Encoding encoding)
+    public static GameOptionsFile ReadFrom(string filepath, Encoding encoding)
     {
         var fileinfo = new FileInfo(filepath);
         if (fileinfo.Length > MaxOptionFileLength)
@@ -169,13 +169,13 @@ public class GameOptionsFile
         SetRawValue(key, Encoding.UTF8.GetString(stream.ToArray()));
     }
 
-    public void Save(string path)
+    public void SaveTo(string path)
     {
         // IMPORTANT: UTF8 with BOM could not be recognized by minecraft
-        Save(path, new UTF8Encoding(false));
+        SaveTo(path, new UTF8Encoding(false));
     }
 
-    public void Save(string path, Encoding encoding)
+    public void SaveTo(string path, Encoding encoding)
     {
         using (var fs = File.Create(path))
         using (var writer = new StreamWriter(fs, encoding))
