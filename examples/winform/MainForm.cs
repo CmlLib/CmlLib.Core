@@ -27,14 +27,19 @@ namespace CmlLibWinFormSample
             lbLibraryVersion.Text = "CmlLib.Core " + Util.GetLibraryVersion();
             txtExtraJVMArguments.Text = string.Join(' ', MLaunchOption.DefaultExtraJvmArguments.SelectMany(arg => arg.Values));
 
+            resetOfflineSession();
+
+            // Initialize launcher
+            await initializeLauncher(new MinecraftPath());
+        }
+
+        private void resetOfflineSession()
+        {
             var defaultSession = MSession.CreateOfflineSession("cmltester123");
             txtUsername.Text = defaultSession.Username;
             txtUUID.Text = defaultSession.UUID;
             txtAccessToken.Text = defaultSession.AccessToken;
             txtXUID.Text = defaultSession.Xuid;
-
-            // Initialize launcher
-            await initializeLauncher(new MinecraftPath());
         }
 
         private async Task initializeLauncher(MinecraftPath path)
@@ -51,7 +56,9 @@ namespace CmlLibWinFormSample
             await refreshVersions();
         }
 
-        private async Task refreshVersions(string? showVersion = null)
+        private MVersionSortOption? versionSortOption;
+
+        private async Task refreshVersions()
         {
             if (launcher == null)
             {
@@ -59,21 +66,29 @@ namespace CmlLibWinFormSample
                 return;
             }
 
-            cbVersion.Items.Clear();
             var versions = await launcher.GetAllVersionsAsync();
+            populateVersions(versions);
+        }
 
-            bool showVersionExist = false;
-            foreach (var item in versions)
-            {
-                if (item.Name == showVersion)
-                    showVersionExist = true;
+        private void populateVersions(VersionMetadataCollection versions)
+        {
+            var selectedVersion = cbVersion.Text;
+            IEnumerable<IVersionMetadata> visibleVersions = versions;
+            if (versionSortOption != null)
+                visibleVersions = versions.ToArray(versionSortOption);
+
+            cbVersion.Items.Clear();
+            foreach (var item in visibleVersions)
                 cbVersion.Items.Add(item.Name);
-            }
 
-            if (showVersion == null || !showVersionExist)
-                btnSetLastVersion_Click(null, null);
+            if (cbVersion.Items.Contains(selectedVersion))
+                cbVersion.SelectedItem = selectedVersion;
+            else if (versions.LatestReleaseName != null && cbVersion.Items.Contains(versions.LatestReleaseName))
+                cbVersion.SelectedItem = versions.LatestReleaseName;
+            else if (cbVersion.Items.Count > 0)
+                cbVersion.SelectedIndex = 0;
             else
-                cbVersion.Text = showVersion;
+                cbVersion.Text = string.Empty;
         }
 
         private void btnSetLastVersion_Click(object? sender, EventArgs? e)
@@ -88,8 +103,14 @@ namespace CmlLibWinFormSample
                 MessageBox.Show("Initialize the launcher first");
                 return;
             }
-            var form = new VersionSortOptionForm(launcher, new MVersionSortOption());
-            form.ShowDialog();
+
+            using var form = new VersionSortOptionForm(launcher, versionSortOption ?? new MVersionSortOption());
+            if (form.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            versionSortOption = form.sortOption;
+            if (launcher.Versions != null)
+                populateVersions(launcher.Versions);
         }
 
         // Start Game
@@ -123,10 +144,12 @@ namespace CmlLibWinFormSample
                     },
                     IsDemo = cbDemo.Checked,
                     FullScreen = cbFullscreen.Checked,
-                    JvmArgumentOverrides = new[] { MArgument.FromCommandLine(txtJVMArgumentOverrides.Text) },
                     ExtraJvmArguments = new[] { MArgument.FromCommandLine(txtExtraJVMArguments.Text) },
                     ExtraGameArguments = new[] { MArgument.FromCommandLine(txtExtraGameArguments.Text) },
                 };
+
+                if (!string.IsNullOrWhiteSpace(txtJVMArgumentOverrides.Text))
+                    launchOption.JvmArgumentOverrides = new[] { MArgument.FromCommandLine(txtJVMArgumentOverrides.Text) };
 
                 if (!cbJavaUseDefault.Checked)
                     launchOption.JavaPath = txtJava.Text;
@@ -388,6 +411,7 @@ namespace CmlLibWinFormSample
             try
             {
                 await loginHandler.SignoutWithBrowser();
+                resetOfflineSession();
             }
             catch (Exception ex)
             {

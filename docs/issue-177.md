@@ -1,26 +1,13 @@
-# WinForms options editor (#177)
+# WinForms option removal (#177)
 
-The visible rows are the source of truth for the last successfully loaded
-path. Loading replaces them and dismisses any pending edit. Edit and Reset
-use the original row even if selection changes. Save builds a fresh model
-so deleted rows cannot return.
+PR #136 already handles switching files, editing and saving. Remove now
+updates the loaded model, closes any edit for the deleted key and refreshes
+the rows. The model exposes read-only entries, so GameOptionsFile.Remove
+provides the missing operation. It removes all parsed occurrences of the
+exact key to prevent an older value from resurfacing after reload.
 
-The current writer does not truncate shorter output. Saving to an empty
-temporary file and copying over the target avoids stale bytes. When
-integrating PR #136, enumerate its Entries property and use its truncating
-Save(path) directly. Keep the row replacement and fresh model.
-
-## Regression checks
-
-1. Open A containing `a:1`. Start editing it, then load B containing
-   `b:longvalue` and `c:2` on separate lines. Only B's rows should remain
-   and the edit panel should close.
-2. Edit b, select c, change the value and press Reset. Expect `longvalue`.
-   Enter `3` and confirm. Remove c. Type A's path without loading and save.
-   Reopen B and expect only `b:3`. A should still contain `a:1`.
-3. Start editing b, remove it and save. Expect a closed panel and empty B.
-
-The sample built on Linux with .NET 10. A local harness ran the handlers
-with stand-in controls and verified the file contents and panel state.
-The existing test project targets cross-platform .NET and does not reference
-the sample. Native WinForms interaction still needs a Windows check.
+All 45 GameOptionsFileTests passed, including a save and reload check for
+duplicates, empty values, case differences and unparsed lines. The WinForms
+build passed without warnings. An external Linux harness with stand-in
+controls verified switching files, deleting during an edit and reloading
+after saving. Native Windows interaction remains unverified.
