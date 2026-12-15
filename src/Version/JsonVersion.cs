@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CmlLib.Core.CommandParser;
 using CmlLib.Core.Files;
 using CmlLib.Core.Internals;
 using CmlLib.Core.Java;
@@ -183,8 +184,7 @@ public class JsonVersion : IVersion, IDisposable
             }
             else
             {
-                _gameArgs = args
-                    .Split(' ')
+                _gameArgs = Parser.ParseCommandLineToArguments(args)
                     .Select(arg => new MArgument(arg))
                     .ToArray();
                 _gameArgsForBase = Array.Empty<MArgument>();
