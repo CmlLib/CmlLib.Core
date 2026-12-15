@@ -11,3 +11,6 @@ They cover pending headers and bodies for both extractors, unread bytes on close
 and writer cleanup when source disposal throws. The netstandard2.0 build passed.
 The full suite and live downloads were not run. Interrupted writes can still leave
 partial cache files. Asset cache publication is tracked separately in #149.
+
+The cancellation test now selects the extractor with explicit if/else branches
+to make the Java-specific path resolver setup clear. Production behavior is unchanged.

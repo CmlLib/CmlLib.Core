@@ -28,9 +28,11 @@ public class MetadataCancellationTests
             var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var client = new HttpClient(new Handler(pending, readingBody));
             using var cancellation = new CancellationTokenSource();
-            IFileExtractor extractor = metadata == "java"
-                ? new JavaFileExtractor(client, new MinecraftJavaPathResolver(path))
-                : new AssetFileExtractor(client);
+            IFileExtractor extractor;
+            if (metadata == "java")
+                extractor = new JavaFileExtractor(client, new MinecraftJavaPathResolver(path));
+            else
+                extractor = new AssetFileExtractor(client);
 
             var testToken = TestContext.Current.CancellationToken;
             var extraction = extractor.Extract(path, version, rules, cancellation.Token).AsTask();
