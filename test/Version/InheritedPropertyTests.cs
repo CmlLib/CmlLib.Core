@@ -6,7 +6,7 @@ public class InheritedPropertyTests
 {
     [Theory]
     [InlineData(null, "example.Main")]
-    [InlineData("", "example.Main")]
+    [InlineData("", "")]
     [InlineData("example.Child", "example.Child")]
     public void resolves_main_class(string? mainClass, string expected)
     {

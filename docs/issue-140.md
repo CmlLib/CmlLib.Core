@@ -1,10 +1,9 @@
-# Issue #140 – Inherited main class
+# Issue #140 – Inherited property lookup
 
-An empty child `mainClass` passed the generic non-null check and hid the parent entry point.
-`GetInheritedProperty` now skips null and empty strings and returns the first other value,
-including non-string values.
+The initial proposal skipped empty strings so a child could inherit its parent's
+main class. The final decision preserves the behavior on dev. The original
+non-null check already returned empty strings, so the string check was redundant.
+Only null continues the lookup.
 
-On Linux with .NET 10, the empty-string case returned `""` instead of `example.Main` before
-the fix. All four `InheritedPropertyTests` cases passed afterward, covering null and empty
-child values, an explicit child override, and a non-string release time. Verification
-covered property resolution only.
+All four InheritedPropertyTests passed on .NET 10 Linux. They cover a null child
+main class, empty and nonempty overrides, and a non-string release time.
