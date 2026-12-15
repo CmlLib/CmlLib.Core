@@ -13,7 +13,7 @@ public abstract class GameInstallerBase : IGameInstaller
         _httpClient = httpClient;
     }
 
-    private volatile bool IsRunning = false;
+    private int _isRunning;
     public bool CheckFileSize { get; set; } = false;
     public bool CheckFileChecksum { get; set; } = true;
     public IEnumerable<string> ExcludeFiles { get; set; } = Enumerable.Empty<string>();
@@ -28,26 +28,25 @@ public abstract class GameInstallerBase : IGameInstaller
         IProgress<ByteProgress>? byteProgress,
         CancellationToken cancellationToken)
     {
-        if (IsRunning)
+        if (Interlocked.CompareExchange(ref _isRunning, 1, 0) != 0)
             throw new InvalidOperationException("Already installing");
-
-        IsRunning = true;
-        this.FileProgress = fileProgress;
-        this.ByteProgress = byteProgress;
-
-        excludeSet.Clear();
-        foreach (var excludeFile in ExcludeFiles)
-        {
-            excludeSet.Add(excludeFile);
-        }
 
         try
         {
+            this.FileProgress = fileProgress;
+            this.ByteProgress = byteProgress;
+
+            excludeSet.Clear();
+            foreach (var excludeFile in ExcludeFiles)
+            {
+                excludeSet.Add(excludeFile);
+            }
+
             await Install(gameFiles, cancellationToken);
         }
         finally
-        { 
-            IsRunning = false;
+        {
+            Volatile.Write(ref _isRunning, 0);
         }
     }
 
