@@ -112,7 +112,7 @@ public class FabricInstaller
     {
         var versionJsonPath = installTo.GetVersionJsonPath(versionName);
         IOUtil.CreateParentDirectory(versionJsonPath);
-        await LoaderProfileFile.WriteAsync(versionJsonPath, output => profileStream.CopyToAsync(output));
+        await LoaderProfileFile.WriteAsync(versionJsonPath, profileStream);
         return versionName;
     }
 }
