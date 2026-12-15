@@ -12,8 +12,6 @@ public class LegacyJavaExtractionTask : IUpdateTask
 
     public string ExtractTo { get; }
 
-    internal string? TemporaryArchivePath { get; init; }
-
     public ValueTask Execute(GameFile file, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(file.Path))
@@ -21,10 +19,11 @@ public class LegacyJavaExtractionTask : IUpdateTask
 
         try
         {
+            using var archive = File.OpenRead(file.Path);
             var zipPath = Path.GetTempFileName();
             try
             {
-                SevenZipWrapper.DecompressFileLZMA(file.Path, zipPath);
+                SevenZipWrapper.DecompressFileLZMA(archive, zipPath);
                 SharpZipWrapper.Unzip(zipPath, ExtractTo, [], cancellationToken);
             }
             finally
@@ -34,7 +33,7 @@ public class LegacyJavaExtractionTask : IUpdateTask
         }
         finally
         {
-            if (file.Path == TemporaryArchivePath)
+            if (file.Path == file.TemporaryArchivePath)
                 File.Delete(file.Path);
         }
 

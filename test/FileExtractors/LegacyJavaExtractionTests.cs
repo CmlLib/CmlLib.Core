@@ -1,6 +1,9 @@
 using CmlLib.Core.FileExtractors;
 using CmlLib.Core.Files;
+using CmlLib.Core.Installers;
 using CmlLib.Core.Java;
+using CmlLib.Core.Version;
+using Moq;
 using CmlLib.Core.Rules;
 using CmlLib.Core.Tasks;
 
@@ -82,11 +85,55 @@ public class LegacyJavaExtractionTests
         }
     }
 
+    [Fact]
+    public async Task InheritedInstallQueuesOneArchiveAndCleansUpFailedDownloads()
+    {
+        using var client = new HttpClient(new ManifestHandler());
+        var path = new MinecraftPath(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));
+        var parameters = MinecraftLauncherParameters.CreateDefault(path, client);
+        var installer = new RecordingInstaller(client);
+        parameters.GameInstaller = installer;
+        parameters.FileExtractors = new FileExtractorCollection
+        {
+            new LegacyJavaFileExtractor(client, new MinecraftJavaPathResolver(path))
+        };
+        var launcher = new MinecraftLauncher(parameters);
+        var child = new Mock<IVersion>();
+        child.SetupGet(v => v.ParentVersion).Returns(Mock.Of<IVersion>());
+        var token = TestContext.Current.CancellationToken;
+
+        async Task<string> Attempt()
+        {
+            var error = await Assert.ThrowsAsync<HttpRequestException>(
+                () => launcher.InstallAsync(child.Object, token).AsTask());
+            Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, error.StatusCode);
+            var archive = Assert.Single(installer.Queue).Path!;
+            Assert.False(File.Exists(archive));
+            return archive;
+        }
+
+        Assert.NotEqual(await Attempt(), await Attempt());
+    }
+
+    private sealed class RecordingInstaller(HttpClient client) : BasicGameInstaller(client)
+    {
+        public GameFile[] Queue { get; private set; } = [];
+
+        protected override ValueTask Install(IEnumerable<GameFile> files, CancellationToken token)
+        {
+            Queue = files.ToArray();
+            return base.Install(Queue, token);
+        }
+    }
+
     private sealed class ManifestHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (request.RequestUri?.AbsoluteUri == "https://example.org/archive")
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
+
             var os = LauncherOSRule.Current;
             var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Archive));
             var json = $$$$"""

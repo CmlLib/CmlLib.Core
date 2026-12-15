@@ -2,9 +2,9 @@
 
 internal static class SevenZipWrapper
 {
-    public static void DecompressFileLZMA(string inFile, string outFile)
+    public static void DecompressFileLZMA(Stream input, string outFile)
     {
-        using var reader = new BinaryReader(File.OpenRead(inFile));
+        using var reader = new BinaryReader(input, System.Text.Encoding.UTF8, leaveOpen: true);
         var properties = reader.ReadBytes(5);
         var fileLengthBytes = reader.ReadBytes(8);
         if (properties.Length != 5 || fileLengthBytes.Length != 8)
@@ -15,6 +15,6 @@ internal static class SevenZipWrapper
         coder.SetDecoderProperties(properties);
 
         using var output = File.Create(outFile);
-        coder.Code(reader.BaseStream, output, reader.BaseStream.Length, fileLength, null);
+        coder.Code(input, output, input.Length, fileLength, null);
     }
 }

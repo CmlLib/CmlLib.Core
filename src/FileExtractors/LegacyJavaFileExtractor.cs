@@ -49,11 +49,12 @@ public class LegacyJavaFileExtractor : IFileExtractor
         return new GameFile("jre.lzma")
         {
             Path = archivePath,
+            TemporaryArchivePath = archivePath,
             Hash = "0", // since the file is temporary it should be always downloaded again
             Url = javaUrl,
             UpdateTask = 
             [
-                new LegacyJavaExtractionTask(javaBinaryDir) { TemporaryArchivePath = archivePath },
+                new LegacyJavaExtractionTask(javaBinaryDir),
                 new ChmodTask(NativeMethods.Chmod755, javaBinaryPath)
             ]
         };

@@ -87,6 +87,26 @@ public abstract class GameInstallerBase : IGameInstaller
         if (string.IsNullOrEmpty(file.Url))
             return;
 
+        if (file.Path == file.TemporaryArchivePath)
+        {
+            var destination = new FileStream(file.Path, FileMode.CreateNew, FileAccess.Write);
+            try
+            {
+                using (destination)
+                {
+                    await HttpClientDownloadHelper.DownloadFileAsync(
+                        _httpClient, file.Url, file.Size, destination, progress, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+            }
+            catch
+            {
+                File.Delete(file.Path);
+                throw;
+            }
+            return;
+        }
+
         await HttpClientDownloadHelper.DownloadFileAsync(
             _httpClient,
             file.Url,
