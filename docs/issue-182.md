@@ -9,7 +9,21 @@ while other version placeholders retain the selected profile ID.
 ## Verification
 
 Run `dotnet test --project test --filter-class CmlLib.Core.Test.FileExtractors.InheritedProfileTests`.
-Four cases passed on .NET 10 on Linux. Offline Windows x64 fixtures compare
+Six cases passed on .NET 10 on Linux. Offline Windows x64 fixtures compare
 the installer queue and process arguments for inherited files, a custom JAR
 name and local Java/client metadata with no legacy runtime available.
 A mutable profile also retains an explicit main JAR ID. No game was launched.
+
+## Review corrections
+
+A mutable profile can point to itself. The previous recursive lookup could
+overflow the stack before any other traversal guard ran. The JAR lookup now
+walks built-in profiles iteratively and throws `VersionDependencyException`
+on a repeated object. It honors mutable parent overrides and delegates to
+custom profiles through their own `MainJarId`. Tests cover self-reference,
+distinct objects sharing an ID, a custom supplier and a mutable parent
+override. The .NET Standard 2.0 build also passed without warnings.
+
+Both extraction callers currently pass the launcher rules context. Keeping
+the private context parameter lets PR #209 supply per-launch features while
+the parent flag independently controls Java and client extraction.

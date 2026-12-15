@@ -12,11 +12,11 @@ public class MinecraftVersion : IVersion
     }
 
     public string Id { get; }
-    private string? _mainJarId;
+    internal string? MainJarIdOverride { get; private set; }
     public string MainJarId
     {
-        get => _mainJarId ?? this.ResolveMainJarId();
-        set => _mainJarId = value;
+        get => this.ResolveMainJarId();
+        set => MainJarIdOverride = value;
     }
 
     public string? InheritsFrom { get; set; }

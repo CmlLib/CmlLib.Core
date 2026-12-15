@@ -15,13 +15,26 @@ public static class Extensions
 
     internal static string ResolveMainJarId(this IVersion version)
     {
-        if (!string.IsNullOrEmpty(version.Jar))
-            return version.Jar;
+        var visited = new List<IVersion>();
+        while (version is MinecraftVersion or JsonVersion)
+        {
+            if (visited.Any(parent => ReferenceEquals(parent, version)))
+                throw VersionDependencyException.CreateCircularDependencyException(version.Id);
 
-        if (version.Client != null || version.ParentVersion == null)
-            return version.Id;
+            if (version is MinecraftVersion { MainJarIdOverride: string id })
+                return id;
 
-        return version.ParentVersion.MainJarId;
+            if (!string.IsNullOrEmpty(version.Jar))
+                return version.Jar;
+
+            if (version.Client != null || version.ParentVersion == null)
+                return version.Id;
+
+            visited.Add(version);
+            version = version.ParentVersion;
+        }
+
+        return version.MainJarId;
     }
 
     public static T? GetInheritedProperty<T>(this IVersion self, Func<IVersion, T> prop)

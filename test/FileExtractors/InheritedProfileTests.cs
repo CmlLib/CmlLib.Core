@@ -19,8 +19,30 @@ public class InheritedProfileTests
         var child = new MinecraftVersion("mod") { ParentVersion = parent };
 
         Assert.Equal("base", child.MainJarId);
+        parent.MainJarId = "parent-override";
+        Assert.Equal("parent-override", child.MainJarId);
         child.MainJarId = "local";
         Assert.Equal("local", child.MainJarId);
+    }
+
+    [Fact]
+    public void MutableSelfReferenceThrowsDependencyException()
+    {
+        var child = new MinecraftVersion("mod");
+        child.ParentVersion = child;
+
+        Assert.Throws<VersionDependencyException>(() => child.MainJarId);
+    }
+
+    [Fact]
+    public void DistinctProfilesWithSameIdCanInheritFromCustomVersion()
+    {
+        var supplier = new Mock<IVersion>(MockBehavior.Strict);
+        supplier.SetupGet(v => v.MainJarId).Returns("custom");
+        var parent = new MinecraftVersion("alias") { ParentVersion = supplier.Object };
+        var child = new MinecraftVersion("alias") { ParentVersion = parent };
+
+        Assert.Equal("custom", child.MainJarId);
     }
 
     [Theory]
