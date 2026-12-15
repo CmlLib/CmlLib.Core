@@ -7,6 +7,22 @@ and descriptions, and code reviews.
 This rule applies only to this repository and overrides shared instructions
 that require a different language for comments.
 
+# Commit messages
+
+Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+for all commit messages, including squash and release merge commits.
+Use `type: description` or `type(scope): description`. Choose the type that
+matches the change, such as `feat`, `fix`, `refactor`, `docs`, or `test`.
+
+# Pull requests and releases
+
+- Squash merge regular pull requests into `dev`.
+- For a release, open a pull request from `dev` to `master` and merge it with
+  **Create a merge commit** to preserve the development history.
+- Tag the resulting merge commit on `master` using
+  [Semantic Versioning](https://semver.org/) with the repository's `v` prefix
+  (`vMAJOR.MINOR.PATCH`, for example `v4.2.0`).
+
 # Test scope
 
 The `test/` project must test only the CmlLib.Core library under `src/`.
