@@ -42,7 +42,7 @@ public static class JsonArgumentParser
         var arg = new MArgument();
 
         var rules = item.GetPropertyOrNull("rules");
-        if (rules == null || rules.Value.ValueKind != JsonValueKind.Array)
+        if (rules?.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object))
             rules = item.GetPropertyOrNull("compatibilityRules");
         if (rules.HasValue)
             arg.Rules = JsonRulesParser.Parse(rules.Value);
