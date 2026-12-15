@@ -59,7 +59,7 @@ public class QuiltInstaller
 
     public async Task<Stream> GetProfileJson(string gameVersion, string loaderVersion)
     {
-        return await _httpClient.GetStreamAsync($"{DefaultApiServerHost}/v3/versions/loader/{gameVersion}/{loaderVersion}/profile/json");
+        return await _httpClient.GetStreamAsync($"{_host}/v3/versions/loader/{gameVersion}/{loaderVersion}/profile/json");
     }
 
     private IEnumerable<QuiltLoader> parseLoaders(JsonElement root)
