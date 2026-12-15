@@ -30,28 +30,36 @@ public class MinecraftProcessBuilder
     private readonly MinecraftPath minecraftPath;
     private readonly MLaunchOption launchOption;
     
-    public Process CreateProcess()
+    public Process CreateProcess() =>
+        CreateProcess(CreateRulesContext(baseRulesContext, launchOption));
+
+    internal Process CreateProcess(RulesEvaluatorContext context)
     {
         Debug.Assert(!string.IsNullOrEmpty(launchOption.JavaPath));
 
         var mc = new Process();
         mc.StartInfo.FileName = launchOption.JavaPath;
-        mc.StartInfo.Arguments = BuildArguments();
+        mc.StartInfo.Arguments = buildArguments(context);
         mc.StartInfo.WorkingDirectory = minecraftPath.BasePath;
         return mc;
     }
 
-    public string BuildArguments()
+    internal static RulesEvaluatorContext CreateRulesContext(
+        RulesEvaluatorContext baseRulesContext,
+        MLaunchOption launchOption)
     {
         var features = baseRulesContext.Features
             .Concat(launchOption.Features)
-            .Concat(addFeatures());
-            
-        var context = baseRulesContext with 
-        { 
-            Features = new HashSet<string>(features)
-        };
+            .Concat(addFeatures(launchOption));
 
+        return baseRulesContext with { Features = new HashSet<string>(features) };
+    }
+
+    public string BuildArguments() =>
+        buildArguments(CreateRulesContext(baseRulesContext, launchOption));
+
+    private string buildArguments(RulesEvaluatorContext context)
+    {
         var argDict = buildArgumentDictionary(context);
 
         var builder = new MinecraftArgumentBuilder(rulesEvaluator, context, argDict);
@@ -60,7 +68,7 @@ public class MinecraftProcessBuilder
         return builder.Build();
     }
 
-    private IEnumerable<string> addFeatures()
+    private static IEnumerable<string> addFeatures(MLaunchOption launchOption)
     {
         if (launchOption.IsDemo)
         {
