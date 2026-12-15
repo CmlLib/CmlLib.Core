@@ -25,7 +25,7 @@ public class AssetFileExtractor : IFileExtractor
         RulesEvaluatorContext rulesContext,
         CancellationToken cancellationToken)
     {
-        var assetIndex = await loadAssetIndex(path, version.AssetIndex);
+        using var assetIndex = await loadAssetIndex(path, version.AssetIndex);
         if (assetIndex == null)
             return Enumerable.Empty<GameFile>();
 
@@ -33,10 +33,10 @@ public class AssetFileExtractor : IFileExtractor
             assetIndex, 
             path, 
             AssetServer,
-            dispose: true);
+            dispose: false).ToArray();
     }
 
-    private async ValueTask<IAssetIndex?> loadAssetIndex(MinecraftPath path, MFileMetadata? assets)
+    private async ValueTask<JsonAssetIndex?> loadAssetIndex(MinecraftPath path, MFileMetadata? assets)
     {
         if (assets == null ||
             string.IsNullOrEmpty(assets?.Id))
