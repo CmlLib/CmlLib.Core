@@ -56,6 +56,7 @@ public class ParallelGameInstaller : GameInstallerBase
 
         var (firstBlock, lastBlock) = buildBlock(cancellationToken);
 
+        var nextReport = Task.Delay(500);
         var queue = new HashSet<GameFile>(GameFilePathComparer.Default);
         foreach (var gameFile in gameFiles)
         {
@@ -72,7 +73,20 @@ public class ParallelGameInstaller : GameInstallerBase
             Interlocked.Increment(ref totalFiles);
 
             FireFileProgress(totalFiles, progressedFiles, gameFile.Name, InstallerEventType.Queued);
-            await firstBlock.SendAsync(gameFile, cancellationToken);
+            var send = firstBlock.SendAsync(gameFile, cancellationToken);
+            do
+            {
+                if (!send.IsCompleted)
+                    await Task.WhenAny(send, nextReport);
+
+                if (nextReport.IsCompleted)
+                {
+                    aggregateAndReportByteProgress();
+                    nextReport = Task.Delay(500);
+                }
+            } while (!send.IsCompleted);
+
+            await send;
         }
         firstBlock.Complete();
 
