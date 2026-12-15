@@ -22,15 +22,27 @@ namespace CmlLibWinFormSample
 
         private void btnLoad_Click(object? sender, EventArgs? e)
         {
-            this.Path = txtPath.Text;
+            optionFile = GameOptionsFile.ReadFrom(txtPath.Text);
+            Path = txtPath.Text;
+            pKeyValue.Visible = false;
+            ShowEntries(optionFile);
+        }
 
-            optionFile = GameOptionsFile.ReadFile(this.Path);
-            foreach (var item in optionFile)
+        private void ShowEntries(GameOptionsFile file)
+        {
+            var effectiveEntries = file.Entries
+                .Where(entry => entry.Value != null)
+                .Reverse()
+                .DistinctBy(entry => entry.Key, StringComparer.Ordinal)
+                .Reverse();
+
+            listView1.Items.Clear();
+            foreach (var item in effectiveEntries)
             {
                 listView1.Items.Add(new ListViewItem(new []
                 {
                     item.Key,
-                    item.Value
+                    item.Value!
                 }));
             }
         }
@@ -50,12 +62,11 @@ namespace CmlLibWinFormSample
 
         private void btnEdit_Click(object sender, EventArgs e)
         {
-            if (listView1.SelectedItems.Count == 0)
+            if (optionFile == null || listView1.SelectedItems.Count == 0)
                 return;
-            var key = listView1.SelectedItems[0].Text;
-            var value = listView1.SelectedItems[0].SubItems[1].Text;
 
-            OpenPanel(key, value, false);
+            var key = listView1.SelectedItems[0].Text;
+            OpenPanel(key, optionFile.GetRawString(key), false);
         }
 
         private void btnSave_Click(object sender, EventArgs e)
@@ -66,31 +77,42 @@ namespace CmlLibWinFormSample
                 return;
             }
 
-            foreach (ListViewItem item in listView1.Items)
-            {
-                optionFile.SetRawValue(item.Text, item.SubItems[1].Text);
-            }
-
-            optionFile.Save();
+            optionFile.SaveTo(Path);
         }
 
         private void OpenPanel(string key, string value, bool enableKey)
         {
+            originalKey = key;
+            originalValue = value;
             pKeyValue.Visible = true;
             txtKey.Text = key;
             txtValue.Text = value;
             txtKey.Enabled = enableKey;
         }
 
-        string oKey = "";
-        string oValue = "";
+        private string originalKey = "";
+        private string originalValue = "";
 
         private void btnOk_Click(object sender, EventArgs e)
         {
-            if (txtKey.Enabled)
-                listView1.Items.Add(new ListViewItem(new [] { txtKey.Text, txtValue.Text }));
-            else
-                listView1.Items.Find(oKey, false)[0].SubItems[1].Text = txtValue.Text;
+            if (optionFile == null)
+                return;
+
+            if (txtKey.Enabled || txtValue.Text != originalValue)
+            {
+                try
+                {
+                    optionFile.SetRawValue(txtKey.Text, txtValue.Text);
+                }
+                catch (ArgumentException ex)
+                {
+                    MessageBox.Show(this, ex.Message, "Invalid option", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                ShowEntries(optionFile);
+            }
+
             pKeyValue.Visible = false;
         }
 
@@ -101,8 +123,8 @@ namespace CmlLibWinFormSample
 
         private void btnReset_Click(object sender, EventArgs e)
         {
-            txtKey.Text = oKey;
-            txtValue.Text = oValue;
+            txtKey.Text = originalKey;
+            txtValue.Text = originalValue;
         }
 
         private void btnClose_Click(object sender, EventArgs e)
