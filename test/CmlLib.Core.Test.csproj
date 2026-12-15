@@ -33,6 +33,7 @@
     </ItemGroup>
     
     <ItemGroup>
+      <Compile Include="../benchmark/RandomFileExtractor.cs" Link="Benchmarks/RandomFileExtractor.cs" />
       <ProjectReference Include="../src/CmlLib.Core.csproj" />
     </ItemGroup>
 </Project>
