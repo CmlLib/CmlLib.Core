@@ -28,6 +28,28 @@ public class InheritedLegacyArgumentsTests
         Assert.Equal(["--name", "parent", "--extra"], Values(child));
     }
 
+    [Theory]
+    [InlineData("""{"id":"child","minecraftArguments":"--child","arguments":{}}""", "--child")]
+    [InlineData("""{"id":"child","minecraftArguments":"--child","arguments":null}""", "--parent")]
+    [InlineData("""{"id":"child","minecraftArguments":"--child","arguments":{"game":null}}""", "--parent")]
+    public void OnlyMissingGameListsAllowLegacyFallback(string json, string expected)
+    {
+        var child = Parse(json);
+        child.ParentVersion = Parse("""{"id":"parent","minecraftArguments":"--parent"}""");
+
+        Assert.Equal([expected], Values(child));
+    }
+
+    [Fact]
+    public void StrictParsingRejectsMalformedArguments()
+    {
+        var child = JsonVersionParser.ParseFromJsonString(
+            """{"id":"child","minecraftArguments":"--child","arguments":null}""",
+            new JsonVersionParserOptions { SkipError = false });
+
+        Assert.Throws<InvalidOperationException>(() => Values(child).ToArray());
+    }
+
     private static IVersion Parse(string json) =>
         JsonVersionParser.ParseFromJsonString(json, new JsonVersionParserOptions());
 

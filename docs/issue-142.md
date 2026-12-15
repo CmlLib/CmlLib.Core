@@ -13,3 +13,12 @@ over a multi-level legacy chain. Only the focused tests ran.
 ```sh
 dotnet test --project test --filter-class CmlLib.Core.Test.Version.InheritedLegacyArgumentsTests
 ```
+
+## Review follow-up
+
+Selection and parsing checked for a missing `arguments.game` separately.
+Selection now uses the cached parser result so both paths use the same lookup.
+A missing key permits legacy fallback. A malformed container or game list
+still follows `SkipError` and cannot activate that profile's legacy template.
+All seven focused cases passed, including missing keys, malformed values and
+strict error handling.
