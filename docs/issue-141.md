@@ -2,7 +2,8 @@
 
 The collection-wide catch discarded previously parsed libraries and stopped
 iteration. With SkipError enabled, JsonVersion now skips individual entries
-that raise InvalidOperationException or JsonException. Missing libraries still
+that throw any exception, preserving the original exception coverage.
+Missing libraries still
 yield an empty collection. Strict mode still rejects a non-array or a malformed entry.
 
 On Linux with .NET 10, JsonVersionLibraryTests reproduced the empty result

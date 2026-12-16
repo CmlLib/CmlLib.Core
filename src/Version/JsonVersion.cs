@@ -132,7 +132,7 @@ public class JsonVersion : IVersion, IDisposable
                 if (lib != null)
                     libList.Add(lib);
             }
-            catch (Exception ex) when (_options.SkipError && ex is InvalidOperationException or JsonException)
+            catch (Exception) when (_options.SkipError)
             {
                 continue;
             }
