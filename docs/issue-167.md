@@ -7,7 +7,6 @@ leaves the original intact. Cleanup is best effort so an I/O or permission
 error deleting the temporary file cannot mask the original failure.
 IOUtil.MoveOverwrite uses the same implementation on both targets. It tries
 File.Move first and falls back to File.Replace
-On netstandard2.0 it tries File.Move first and falls back to File.Replace
 when the move fails with an IOException and the destination exists. This
 handles another writer creating the destination during first install.
 
