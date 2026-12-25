@@ -61,3 +61,16 @@ cancellation callback replaced a progress failure with AggregateException.
 The focused tests also check exception identity when a progress callback
 throws its own OperationCanceledException.
 All 15 focused tests passed on .NET 10. The netstandard2.0 build passed without warnings.
+
+## Progress during lazy enumeration
+
+Run the producer on the thread pool so the reporting loop can start even
+when every send completes synchronously. Extractor calls stay in the launcher.
+Deferred iterator bodies and inline Queued callbacks now run on the thread
+pool and must not assume UI thread access. The first report can precede the
+first file. A synchronous iterator that blocks still needs to return before
+cleanup can finish.
+
+The regression iterator waits for the first completed byte before finishing
+enumeration. It timed out on 3ee2d8e. All 16 focused tests passed after the
+change, and the netstandard2.0 build passed without warnings.

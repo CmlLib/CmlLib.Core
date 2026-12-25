@@ -57,7 +57,11 @@ public class ParallelGameInstaller : GameInstallerBase
         using var pipelineCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var (firstBlock, lastBlock) = buildBlock(pipelineCancellation);
         var completion = Task.WhenAll(firstBlock.Completion, lastBlock.Completion);
-        var pipeline = runPipeline(gameFiles, firstBlock, completion, pipelineCancellation.Token);
+
+        // Keep reporting even when enumeration is slow and every send completes synchronously.
+        var pipeline = Task.Run(
+            () => runPipeline(gameFiles, firstBlock, completion, pipelineCancellation.Token),
+            pipelineCancellation.Token);
 
         try
         {

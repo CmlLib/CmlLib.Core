@@ -25,6 +25,31 @@ public class ParallelInstallerProgressTests
         Assert.Equal(new ByteProgress(6, 6), reports.Last());
     }
 
+    [Fact]
+    public async Task ReportsCompletedBytesDuringSynchronousEnumeration()
+    {
+        using var client = new HttpClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var reported = new ManualResetEventSlim();
+        var installer = new GatedInstaller(client);
+        var progress = new SyncProgress<ByteProgress>(value =>
+        {
+            if (value.ProgressedBytes == 1)
+                reported.Set();
+        });
+
+        IEnumerable<GameFile> enumerateFiles()
+        {
+            yield return createFiles().First();
+            // The first send fits in the queue. Only the iterator holds up production.
+            reported.Wait(timeout.Token);
+        }
+
+        await installer.Install(enumerateFiles(), null, progress, timeout.Token);
+
+        Assert.True(reported.IsSet);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
