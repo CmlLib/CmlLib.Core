@@ -8,6 +8,38 @@ public class ParallelGameInstallerTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     [Fact]
+    public async Task CancellationStopsEnumerationBeforeSkippingDuplicates()
+    {
+        using var client = new HttpClient();
+        using var cancellation = new CancellationTokenSource();
+        var installer = new ControlledInstaller(client) { FailDownloads = false };
+        installer.ReleaseDownloads.SetResult();
+        var queued = 0;
+        var progress = new SyncProgress<InstallerProgressChangedEventArgs>(e =>
+        {
+            if (e.EventType == InstallerEventType.Queued)
+                queued++;
+        });
+        var advancedPastDuplicate = false;
+
+        IEnumerable<GameFile> files()
+        {
+            var first = createFiles(1).Single();
+            yield return first;
+            cancellation.Cancel();
+            yield return first;
+            advancedPastDuplicate = true;
+            yield return createFiles(1).Single();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            installer.Install(files(), progress, null, cancellation.Token).AsTask());
+
+        Assert.False(advancedPastDuplicate);
+        Assert.Equal(1, queued);
+    }
+
+    [Fact]
     public async Task DownloadFailureCancelsSiblingAndPreservesOriginalError()
     {
         using var client = new HttpClient();
@@ -58,8 +90,7 @@ public class ParallelGameInstallerTests
         installer.ReleaseDownloads.TrySetResult();
         try
         {
-            await Assert.ThrowsAsync<IOException>(() => installation.WaitAsync(Timeout, TestContext.Current.CancellationToken));
-            Assert.Equal(2, installer.FinishedDownloads);
+            await assertDownloadFailure(installer, installation);
         }
         finally
         {
@@ -90,7 +121,7 @@ public class ParallelGameInstallerTests
         var expected = new InvalidOperationException("Progress callback failed");
         var progress = new SyncProgress<ByteProgress>(_ =>
         {
-            installer.DownloadsStarted.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+            installer.WaitForDownloadsToStart();
             throw expected;
         });
         var installation = installer.Install(createFiles(2), null, progress, CancellationToken.None).AsTask();
@@ -108,8 +139,7 @@ public class ParallelGameInstallerTests
         await installer.DownloadsStarted.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
         installer.ReleaseDownloads.TrySetResult();
 
-        await Assert.ThrowsAsync<IOException>(() => installation.WaitAsync(Timeout, TestContext.Current.CancellationToken));
-        Assert.Equal(2, installer.FinishedDownloads);
+        await assertDownloadFailure(installer, installation);
     }
 
     [Fact]
@@ -125,6 +155,13 @@ public class ParallelGameInstallerTests
 
         Assert.Equal(2, installer.FinishedDownloads);
         await installer.Install(Array.Empty<GameFile>(), null, null, CancellationToken.None);
+    }
+
+    private static async Task assertDownloadFailure(ControlledInstaller installer, Task installation)
+    {
+        await Assert.ThrowsAsync<IOException>(() =>
+            installation.WaitAsync(Timeout, TestContext.Current.CancellationToken));
+        Assert.Equal(2, installer.FinishedDownloads);
     }
 
     private static async Task assertFailureAfterDownloads(
@@ -162,7 +199,7 @@ public class ParallelGameInstallerTests
         foreach (var file in createFiles(2))
             yield return file;
 
-        installer.DownloadsStarted.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        installer.WaitForDownloadsToStart();
         throw exception;
     }
 
@@ -216,6 +253,14 @@ public class ParallelGameInstallerTests
         public TaskCompletionSource ReleaseDownloads { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int FinishedDownloads => Volatile.Read(ref finishedDownloads);
         public bool FailDownloads { get; init; } = true;
+
+        public void WaitForDownloadsToStart()
+        {
+            DownloadsStarted.Task
+                .WaitAsync(Timeout, TestContext.Current.CancellationToken)
+                .GetAwaiter()
+                .GetResult();
+        }
 
         protected override async Task Download(
             GameFile file,

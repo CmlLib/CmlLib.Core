@@ -74,3 +74,15 @@ cleanup can finish.
 The regression iterator waits for the first completed byte before finishing
 enumeration. It timed out on 3ee2d8e. All 16 focused tests passed after the
 change, and the netstandard2.0 build passed without warnings.
+
+## Cancellation before filtering
+
+Check cancellation before filtering each yielded file. Break out of the loop
+so both blocks still complete and a worker failure can reach the caller.
+On 465e38e the regression iterator advanced past a duplicate after cancellation.
+It now stops at that item and reports only the first file as queued.
+
+The tests share the synchronous download-start wait and download failure
+assertions. All 17 focused tests passed and netstandard2.0 built without
+warnings. The existing Dataflow behavior for cancellation exceptions raised
+by Done callbacks remains unchanged.

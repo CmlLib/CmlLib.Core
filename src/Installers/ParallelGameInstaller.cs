@@ -106,6 +106,9 @@ public class ParallelGameInstaller : GameInstallerBase
         var queue = new HashSet<GameFile>(GameFilePathComparer.Default);
         foreach (var gameFile in gameFiles)
         {
+            if (cancellationToken.IsCancellationRequested)
+                break;
+
             if (string.IsNullOrEmpty(gameFile.Url) || string.IsNullOrEmpty(gameFile.Path))
                 continue;
 
