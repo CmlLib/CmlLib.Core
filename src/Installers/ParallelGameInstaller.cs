@@ -54,10 +54,48 @@ public class ParallelGameInstaller : GameInstallerBase
         totalFiles = 0;
         progressedFiles = 0;
 
-        var (firstBlock, lastBlock) = buildBlock(cancellationToken);
+        using var pipelineCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var (firstBlock, lastBlock) = buildBlock(pipelineCancellation.Token);
+        var pipeline = runPipeline(gameFiles, firstBlock, lastBlock, pipelineCancellation.Token);
 
-        const int reportIntervalMs = 500;
-        var nextReport = Task.Delay(reportIntervalMs);
+        try
+        {
+            const int reportIntervalMs = 500;
+            while (!pipeline.IsCompleted)
+            {
+                aggregateAndReportByteProgress();
+                await Task.WhenAny(pipeline, Task.Delay(reportIntervalMs));
+            }
+
+            await pipeline;
+            aggregateAndReportByteProgress();
+        }
+        catch
+        {
+            pipelineCancellation.Cancel();
+            try
+            {
+                await Task.WhenAll(pipeline, firstBlock.Completion, lastBlock.Completion);
+            }
+            catch
+            {
+                // Preserve the original error if stopping the pipeline also fails.
+            }
+            throw;
+        }
+        finally
+        {
+            progressStorage.Dispose();
+            progressStorage = null;
+        }
+    }
+
+    private async Task runPipeline(
+        IEnumerable<GameFile> gameFiles,
+        ITargetBlock<GameFile> firstBlock,
+        IDataflowBlock lastBlock,
+        CancellationToken cancellationToken)
+    {
         var queue = new HashSet<GameFile>(GameFilePathComparer.Default);
         foreach (var gameFile in gameFiles)
         {
@@ -74,34 +112,11 @@ public class ParallelGameInstaller : GameInstallerBase
             Interlocked.Increment(ref totalFiles);
 
             FireFileProgress(totalFiles, progressedFiles, gameFile.Name, InstallerEventType.Queued);
-            var send = firstBlock.SendAsync(gameFile, cancellationToken);
-            do
-            {
-                if (!send.IsCompleted)
-                    await Task.WhenAny(send, nextReport);
-
-                if (nextReport.IsCompleted)
-                {
-                    aggregateAndReportByteProgress();
-                    nextReport = Task.Delay(reportIntervalMs);
-                }
-            } while (!send.IsCompleted);
-
-            await send;
+            await firstBlock.SendAsync(gameFile, cancellationToken);
         }
+
         firstBlock.Complete();
-
-        while (!lastBlock.Completion.IsCompleted)
-        {
-            aggregateAndReportByteProgress();
-            await Task.WhenAny(Task.Delay(reportIntervalMs), lastBlock.Completion);
-        }
-
-        await lastBlock.Completion; // throw exception if exists
-        aggregateAndReportByteProgress(); // report 100%
-
-        progressStorage.Dispose();
-        progressStorage = null;
+        await lastBlock.Completion;
     }
 
     private (ITargetBlock<GameFile>, IDataflowBlock) buildBlock(CancellationToken cancellationToken)

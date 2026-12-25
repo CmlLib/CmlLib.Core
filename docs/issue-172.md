@@ -1,17 +1,19 @@
 # Issue 172 — Parallel installer byte progress
 
 A bounded queue could delay every byte report until all files were sent.
-Share a 500 ms delay across sends and report inline when it expires, including
-while a send is blocked. The total can grow as more files are queued.
-No reporting task outlives the install. Keep the final aggregate and return
-zero for empty or unknown (nonpositive) totals.
+The initial fix checked a shared timer inside each send. To simplify the
+send loop, `runPipeline` now handles enqueueing and waits for downloads.
+One loop reports progress while that task runs, waits up to 500 ms between
+reports and emits a final aggregate on success. The total can grow as files
+are queued. Empty or unknown (nonpositive) totals yield a ratio of zero.
+
+If a progress callback throws, cancel and await the producer and both
+blocks before releasing progress storage. Preserve the original error.
+PR #133 also covers cleanup and handles a downstream failure that leaves
+the producer blocked on a full queue. That case remains separate.
 
 Run `dotnet test --project test --filter-class CmlLib.Core.Test.ParallelInstallerProgressTests`.
-Four of five cases failed on 6132e94, including the capacity-one timeout and
-empty batch NaN. All five passed after the fix. The bounded test holds the
-second download until completed bytes arrive before all six files are queued.
-Worker failure cleanup remains separate in PR #133.
-
-The initial delay, subsequent sends and queue drain each used a literal
-500 ms delay. All three now use one local constant to keep their timing
-consistent when the interval changes.
+Four of the original five cases failed on 6132e94, including the capacity-one
+timeout and empty batch NaN. All six passed after the refactor on SDK 10.0.116.
+The additional case checks that a blocked download stops before the caller
+receives the original progress callback exception.

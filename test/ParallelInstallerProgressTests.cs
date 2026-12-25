@@ -11,12 +11,6 @@ public class ParallelInstallerProgressTests
         using var client = new HttpClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var installer = new GatedInstaller(client);
-        var files = Enumerable.Range(1, 6).Select(index => new GameFile(index.ToString())
-        {
-            Path = Guid.NewGuid().ToString(),
-            Url = "https://example.invalid/file",
-            Size = 1
-        });
         var reports = new List<ByteProgress>();
         var progress = new InlineProgress(value =>
         {
@@ -25,11 +19,40 @@ public class ParallelInstallerProgressTests
                 installer.Release.TrySetResult();
         });
 
-        await installer.Install(files, null, progress, timeout.Token);
+        await installer.Install(createFiles(), null, progress, timeout.Token);
 
         Assert.True(installer.Release.Task.IsCompletedSuccessfully);
         Assert.Equal(new ByteProgress(6, 6), reports.Last());
     }
+
+    [Fact]
+    public async Task ProgressFailureStopsBlockedDownloadBeforeReturning()
+    {
+        using var client = new HttpClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var installer = new GatedInstaller(client);
+        var expected = new InvalidOperationException("Progress failed");
+        var progress = new InlineProgress(_ =>
+        {
+            if (installer.Started.Task.IsCompleted)
+                throw expected;
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            installer.Install(createFiles(), null, progress, timeout.Token).AsTask());
+
+        Assert.Same(expected, error);
+        Assert.True(installer.Stopped.Task.IsCompleted);
+        Assert.False(timeout.IsCancellationRequested);
+    }
+
+    private static IEnumerable<GameFile> createFiles() =>
+        Enumerable.Range(1, 6).Select(index => new GameFile(index.ToString())
+        {
+            Path = Guid.NewGuid().ToString(),
+            Url = "https://example.invalid/file",
+            Size = 1
+        });
 
     [Fact]
     public async Task EmptyBatchReportsZeroRatio()
@@ -59,6 +82,8 @@ public class ParallelInstallerProgressTests
 
     private sealed class GatedInstaller(HttpClient client) : ParallelGameInstaller(1, 1, 1, client)
     {
+        public TaskCompletionSource Started { get; } = new();
+        public TaskCompletionSource Stopped { get; } = new();
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         protected override async Task Download(
@@ -67,7 +92,17 @@ public class ParallelInstallerProgressTests
             CancellationToken cancellationToken)
         {
             if (file.Name == "2")
-                await Release.Task.WaitAsync(cancellationToken);
+            {
+                Started.SetResult();
+                try
+                {
+                    await Release.Task.WaitAsync(cancellationToken);
+                }
+                finally
+                {
+                    Stopped.SetResult();
+                }
+            }
 
             progress!.Report(new ByteProgress(file.Size, file.Size));
         }
