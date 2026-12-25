@@ -42,7 +42,6 @@ internal static class IOUtil
 
     public static void MoveOverwrite(string source, string destination)
     {
-#if NETSTANDARD2_0
         try
         {
             File.Move(source, destination);
@@ -51,9 +50,6 @@ internal static class IOUtil
         {
             File.Replace(source, destination, null);
         }
-#else
-        File.Move(source, destination, overwrite: true);
-#endif
     }
 
     public static string NormalizePath(string path)

@@ -5,8 +5,8 @@ It copies the bytes to a unique sibling file, closes it, then replaces the
 destination or moves the file into place on first install. A failed copy
 leaves the original intact. Cleanup is best effort so an I/O or permission
 error deleting the temporary file cannot mask the original failure.
-
-IOUtil.MoveOverwrite uses the overwrite overload of File.Move on .NET 10.
+IOUtil.MoveOverwrite uses the same implementation on both targets. It tries
+File.Move first and falls back to File.Replace
 On netstandard2.0 it tries File.Move first and falls back to File.Replace
 when the move fails with an IOException and the destination exists. This
 handles another writer creating the destination during first install.
@@ -22,7 +22,8 @@ the resulting stream to IOUtil.WriteAtomicallyAsync.
 Both LoaderProfileWriteTests cases passed on Linux with .NET 10 using local
 HTTP fixtures. They check first install, byte preservation after an IOException,
 cleanup, and successful replacement. The netstandard2.0 build passed.
-A separate Linux probe loaded each target assembly on .NET 10. Both passed
+Before unifying the implementations, a Linux probe loaded both assemblies
+on .NET 10. Both passed
 25 rounds of four concurrent first writes and preserved the original exception
 and installed bytes when directory permissions prevented cleanup. Windows
 and older runtimes were not exercised.
