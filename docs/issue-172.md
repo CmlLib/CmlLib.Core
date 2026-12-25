@@ -41,6 +41,23 @@ worker completion and original exception identity. All 12 focused tests passed.
 Even before this change, an HTTP Content-Length larger than the expected
 file size could increase the denominator on the first read. Reporting during
 enqueueing adds another reason for the ratio to fall as files are discovered.
-The download block monitor handles failures that do not propagate upstream
-through the one-way dataflow link. It observes block completion, which can
-lag behind an individual download failure while other downloads finish.
+
+## Cancel on individual worker failure
+
+Waiting for download block completion delayed cancellation until every
+in-flight download finished. A sibling waiting for cancellation could
+therefore block the entire pipeline. Both delegates now cancel the linked
+token on failure and rethrow. If a send is canceled, the producer awaits
+both blocks so that the worker error can surface. A throwing cancellation
+callback cannot bypass cleanup or replace the initiating error.
+
+Caller cancellation takes priority at the end of cleanup. For concurrent
+failures, accept the exception selected by Dataflow and Task.WhenAll.
+There is no separate first-error store. Workers that ignore cancellation
+can still delay the return from Install.
+
+Before this change a sibling waited for the external timeout and a throwing
+cancellation callback replaced a progress failure with AggregateException.
+The focused tests also check exception identity when a progress callback
+throws its own OperationCanceledException.
+All 15 focused tests passed on .NET 10. The netstandard2.0 build passed without warnings.

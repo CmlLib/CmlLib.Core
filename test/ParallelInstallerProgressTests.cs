@@ -25,20 +25,27 @@ public class ParallelInstallerProgressTests
         Assert.Equal(new ByteProgress(6, 6), reports.Last());
     }
 
-    [Fact]
-    public async Task ProgressFailureStopsBlockedDownloadBeforeReturning()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ProgressFailureStopsBlockedDownloadBeforeReturning(
+        bool throwOnCancel,
+        bool reportCancellation)
     {
         using var client = new HttpClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var installer = new GatedInstaller(client);
-        var expected = new InvalidOperationException("Progress failed");
+        var installer = new GatedInstaller(client) { ThrowOnCancel = throwOnCancel };
+        Exception expected = new InvalidOperationException("Progress failed");
+        if (reportCancellation)
+            expected = new OperationCanceledException("Progress canceled");
         var progress = new SyncProgress<ByteProgress>(_ =>
         {
             if (installer.Started.Task.IsCompleted)
                 throw expected;
         });
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var error = await Record.ExceptionAsync(() =>
             installer.Install(createFiles(), null, progress, timeout.Token).AsTask());
 
         Assert.Same(expected, error);
@@ -77,6 +84,7 @@ public class ParallelInstallerProgressTests
 
     private sealed class GatedInstaller(HttpClient client) : ParallelGameInstaller(1, 1, 1, client)
     {
+        public bool ThrowOnCancel { get; init; }
         public TaskCompletionSource Started { get; } = new();
         public TaskCompletionSource Stopped { get; } = new();
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -88,10 +96,16 @@ public class ParallelInstallerProgressTests
         {
             if (file.Name == "2")
             {
+                var release = Release.Task.WaitAsync(cancellationToken);
+                using var registration = cancellationToken.Register(() =>
+                {
+                    if (ThrowOnCancel)
+                        throw new IOException("Cancellation callback failed");
+                });
                 Started.SetResult();
                 try
                 {
-                    await Release.Task.WaitAsync(cancellationToken);
+                    await release;
                 }
                 finally
                 {

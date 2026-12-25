@@ -8,6 +8,21 @@ public class ParallelGameInstallerTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     [Fact]
+    public async Task DownloadFailureCancelsSiblingAndPreservesOriginalError()
+    {
+        using var client = new HttpClient();
+        using var timeout = new CancellationTokenSource(Timeout);
+        var installer = new FailingInstaller(client);
+
+        var actual = await Assert.ThrowsAsync<IOException>(() =>
+            installer.Install(createFiles(50), null, null, timeout.Token).AsTask());
+
+        Assert.Same(installer.Failure, actual);
+        Assert.True(installer.SiblingCanceled);
+        Assert.False(timeout.IsCancellationRequested);
+    }
+
+    [Fact]
     public async Task CancellationDuringEnqueueWaitsForAllDownloads()
     {
         using var client = new HttpClient();
@@ -160,6 +175,36 @@ public class ParallelGameInstallerTests
                 Url = "https://example.invalid/not-requested",
                 Size = 1
             });
+    }
+
+    private sealed class FailingInstaller(HttpClient client) : ParallelGameInstaller(1, 2, 2, client)
+    {
+        private readonly TaskCompletionSource siblingStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public IOException Failure { get; } = new("Download failed");
+        public bool SiblingCanceled { get; private set; }
+
+        protected override async Task Download(
+            GameFile file,
+            IProgress<ByteProgress>? progress,
+            CancellationToken cancellationToken)
+        {
+            if (file.Name == "0")
+            {
+                await siblingStarted.Task.WaitAsync(cancellationToken);
+                throw Failure;
+            }
+
+            siblingStarted.SetResult();
+            try
+            {
+                await Task.Delay(System.Threading.Timeout.Infinite, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                SiblingCanceled = true;
+                throw;
+            }
+        }
     }
 
     private sealed class ControlledInstaller(HttpClient client) : ParallelGameInstaller(1, 2, 2, client)
