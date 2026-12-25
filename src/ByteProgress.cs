@@ -11,7 +11,13 @@ public readonly struct ByteProgress
     public readonly long TotalBytes;
     public readonly long ProgressedBytes;
 
-    public double ToRatio() => (double)ProgressedBytes / TotalBytes;
+    public double ToRatio()
+    {
+        if (TotalBytes <= 0)
+            return 0;
+
+        return (double)ProgressedBytes / TotalBytes;
+    }
 
     public static ByteProgress operator +(ByteProgress a, ByteProgress b)
     {
