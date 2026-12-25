@@ -12,7 +12,7 @@ public class ParallelInstallerProgressTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var installer = new GatedInstaller(client);
         var reports = new List<ByteProgress>();
-        var progress = new InlineProgress(value =>
+        var progress = new SyncProgress<ByteProgress>(value =>
         {
             reports.Add(value);
             if (value.ProgressedBytes > 0 && value.TotalBytes < 6)
@@ -32,7 +32,7 @@ public class ParallelInstallerProgressTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var installer = new GatedInstaller(client);
         var expected = new InvalidOperationException("Progress failed");
-        var progress = new InlineProgress(_ =>
+        var progress = new SyncProgress<ByteProgress>(_ =>
         {
             if (installer.Started.Task.IsCompleted)
                 throw expected;
@@ -61,7 +61,7 @@ public class ParallelInstallerProgressTests
         var installer = new ParallelGameInstaller(1, 1, 1, client);
         var reports = new List<ByteProgress>();
 
-        await installer.Install([], null, new InlineProgress(reports.Add), CancellationToken.None);
+        await installer.Install([], null, new SyncProgress<ByteProgress>(reports.Add), CancellationToken.None);
 
         Assert.Equal(0d, reports.Last().ToRatio());
     }
@@ -73,11 +73,6 @@ public class ParallelInstallerProgressTests
     public void RatioHandlesUnknownAndKnownTotals(long total, long completed, double expected)
     {
         Assert.Equal(expected, new ByteProgress(total, completed).ToRatio());
-    }
-
-    private sealed class InlineProgress(Action<ByteProgress> report) : IProgress<ByteProgress>
-    {
-        public void Report(ByteProgress value) => report(value);
     }
 
     private sealed class GatedInstaller(HttpClient client) : ParallelGameInstaller(1, 1, 1, client)

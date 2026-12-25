@@ -64,19 +64,7 @@ public class ParallelGameInstallerTests
             null,
             CancellationToken.None).AsTask();
 
-        try
-        {
-            await installer.DownloadsStarted.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
-            await assertWaitingForDownloads(installation);
-        }
-        finally
-        {
-            installer.ReleaseDownloads.TrySetResult();
-        }
-
-        var actual = await Assert.ThrowsAsync<InvalidOperationException>(() => installation.WaitAsync(Timeout, TestContext.Current.CancellationToken));
-        Assert.Same(expected, actual);
-        Assert.Equal(2, installer.FinishedDownloads);
+        await assertFailureAfterDownloads(installer, installation, expected);
     }
 
     [Fact]
@@ -85,26 +73,14 @@ public class ParallelGameInstallerTests
         using var client = new HttpClient();
         var installer = new ControlledInstaller(client);
         var expected = new InvalidOperationException("Progress callback failed");
-        var progress = new CallbackProgress<ByteProgress>(_ =>
+        var progress = new SyncProgress<ByteProgress>(_ =>
         {
             installer.DownloadsStarted.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken).GetAwaiter().GetResult();
             throw expected;
         });
         var installation = installer.Install(createFiles(2), null, progress, CancellationToken.None).AsTask();
 
-        try
-        {
-            await installer.DownloadsStarted.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
-            await assertWaitingForDownloads(installation);
-        }
-        finally
-        {
-            installer.ReleaseDownloads.TrySetResult();
-        }
-
-        var actual = await Assert.ThrowsAsync<InvalidOperationException>(() => installation.WaitAsync(Timeout, TestContext.Current.CancellationToken));
-        Assert.Same(expected, actual);
-        Assert.Equal(2, installer.FinishedDownloads);
+        await assertFailureAfterDownloads(installer, installation, expected);
     }
 
     [Fact]
@@ -136,6 +112,27 @@ public class ParallelGameInstallerTests
         await installer.Install(Array.Empty<GameFile>(), null, null, CancellationToken.None);
     }
 
+    private static async Task assertFailureAfterDownloads(
+        ControlledInstaller installer,
+        Task installation,
+        InvalidOperationException expected)
+    {
+        try
+        {
+            await installer.DownloadsStarted.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+            await assertWaitingForDownloads(installation);
+        }
+        finally
+        {
+            installer.ReleaseDownloads.TrySetResult();
+        }
+
+        var actual = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            installation.WaitAsync(Timeout, TestContext.Current.CancellationToken));
+        Assert.Same(expected, actual);
+        Assert.Equal(2, installer.FinishedDownloads);
+    }
+
     private static async Task assertWaitingForDownloads(Task installation)
     {
         // In-flight downloads ignore cancellation until explicitly released.
@@ -163,14 +160,6 @@ public class ParallelGameInstallerTests
                 Url = "https://example.invalid/not-requested",
                 Size = 1
             });
-    }
-
-    private sealed class CallbackProgress<T>(Action<T> callback) : IProgress<T>
-    {
-        public void Report(T value)
-        {
-            callback(value);
-        }
     }
 
     private sealed class ControlledInstaller(HttpClient client) : ParallelGameInstaller(1, 2, 2, client)

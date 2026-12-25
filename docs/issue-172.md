@@ -31,3 +31,16 @@ and workers that continue until released.
 ```sh
 dotnet test --project test --filter-class CmlLib.Core.Test.ParallelInstallerProgressTests --filter-class CmlLib.Core.Test.Installers.ParallelGameInstallerTests
 ```
+
+## Review follow-up
+
+Both suites now use the existing `SyncProgress<ByteProgress>` for inline
+callbacks. Enumeration and progress failures share the same checks for
+worker completion and original exception identity. All 12 focused tests passed.
+
+Even before this change, an HTTP Content-Length larger than the expected
+file size could increase the denominator on the first read. Reporting during
+enqueueing adds another reason for the ratio to fall as files are discovered.
+The download block monitor handles failures that do not propagate upstream
+through the one-way dataflow link. It observes block completion, which can
+lag behind an individual download failure while other downloads finish.
