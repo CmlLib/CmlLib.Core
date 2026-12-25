@@ -3,7 +3,6 @@ using CmlLib.Core.Internals;
 using CmlLib.Core.Rules;
 using CmlLib.Core.Tasks;
 using CmlLib.Core.Version;
-using System.Diagnostics;
 using System.Text.Json;
 
 namespace CmlLib.Core.FileExtractors;
@@ -42,34 +41,80 @@ public class AssetFileExtractor : IFileExtractor
             string.IsNullOrEmpty(assets?.Id))
             return null;
 
-        using var assetIndexStream = await createAssetIndexStream(path, assets);
-        if (assetIndexStream == null)
+        var indexFilePath = path.GetIndexFilePath(assets.Id);
+        var expectedHash = assets.GetSha1();
+        var hasHash = !string.IsNullOrEmpty(expectedHash);
+        var hasUrl = !string.IsNullOrEmpty(assets.Url);
+
+        if (canUseLocalIndex(indexFilePath, expectedHash, hasUrl))
+        {
+            using var local = File.OpenRead(indexFilePath);
+            try
+            {
+                var json = await JsonDocument.ParseAsync(local);
+                if (!hasHash && !hasAssetObjects(json.RootElement))
+                {
+                    json.Dispose();
+                    return null;
+                }
+
+                return new JsonAssetIndex(assets.Id, json);
+            }
+            catch (JsonException) when (!hasHash)
+            {
+                return null;
+            }
+        }
+
+        if (!hasUrl)
             return null;
 
-        var assetIndexJson = await JsonDocument.ParseAsync(assetIndexStream);
-        return new JsonAssetIndex(assets.Id, assetIndexJson);
+        IOUtil.CreateParentDirectory(indexFilePath);
+        var temporaryPath = indexFilePath + "." + Path.GetRandomFileName();
+        try
+        {
+            using (var download = await httpClient.GetStreamAsync(assets.Url))
+            using (var output = File.Create(temporaryPath))
+                await download.CopyToAsync(output);
+
+            if (hasHash && !matchesHash(temporaryPath, expectedHash!))
+                throw new InvalidDataException($"SHA-1 mismatch for asset index '{assets.Id}'.");
+
+            JsonDocument json;
+            using (var input = File.OpenRead(temporaryPath))
+                json = await JsonDocument.ParseAsync(input);
+
+            if (File.Exists(indexFilePath))
+                File.Replace(temporaryPath, indexFilePath, null);
+            else
+                File.Move(temporaryPath, indexFilePath);
+
+            return new JsonAssetIndex(assets.Id, json);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
     }
 
-    private async ValueTask<Stream?> createAssetIndexStream(MinecraftPath path, MFileMetadata assets)
+    private static bool canUseLocalIndex(string path, string? expectedHash, bool hasUrl)
     {
-        Debug.Assert(!string.IsNullOrEmpty(assets.Id));
+        if (!File.Exists(path))
+            return false;
 
-        var indexFilePath = path.GetIndexFilePath(assets.Id);
-        if (IOUtil.CheckFileValidation(indexFilePath, assets.Sha1))
-        {
-            return File.Open(indexFilePath, FileMode.Open);
-        }
-        else
-        {
-            if (string.IsNullOrEmpty(assets.Url))
-                return null;
+        if (!string.IsNullOrEmpty(expectedHash))
+            return matchesHash(path, expectedHash);
 
-            IOUtil.CreateParentDirectory(indexFilePath);
-            var httpStream = await httpClient.GetStreamAsync(assets.Url);
-            var fileStream = File.Create(indexFilePath);
-            return new PipedStream(httpStream, fileStream, writeToEndOnClose: true);
-        }
+        return !hasUrl;
     }
+
+    private static bool hasAssetObjects(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object &&
+        root.TryGetProperty("objects", out var objects) &&
+        objects.ValueKind == JsonValueKind.Object;
+
+    private static bool matchesHash(string path, string expectedHash) =>
+        string.Equals(IOUtil.ComputeFileSHA1(path), expectedHash, StringComparison.OrdinalIgnoreCase);
 
     public static class Extractor
     {
