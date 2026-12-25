@@ -46,15 +46,13 @@ internal static class HttpClientDownloadHelper
         if (download.CanTimeout)
             download.ReadTimeout = 10000;
 
-        // Ignore progress reporting when no progress reporter was 
-        // passed or when the content length is unknown
         if (progress == null)
         {
             await download.CopyToAsync(destination);
             return;
         }
         
-        var bufferSize = (contentLength == -1 || contentLength > DefaultDownloadBufferLength)
+        var bufferSize = (contentLength <= 0 || contentLength > DefaultDownloadBufferLength)
             ? DefaultDownloadBufferLength
             : contentLength;
         var copyBuffer = new byte[bufferSize];
