@@ -111,8 +111,7 @@ public class QuiltInstaller
     private async Task<string> installProfile(Stream profileStream, MinecraftPath installTo, string versionName)
     {
         var versionJsonPath = installTo.GetVersionJsonPath(versionName);
-        IOUtil.CreateParentDirectory(versionJsonPath);
-        await LoaderProfileFile.WriteAsync(versionJsonPath, profileStream);
+        await IOUtil.WriteAtomicallyAsync(versionJsonPath, profileStream);
         return versionName;
     }
 }

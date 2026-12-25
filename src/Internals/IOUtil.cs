@@ -9,6 +9,31 @@ internal static class IOUtil
             Directory.CreateDirectory(dirPath);
     }
 
+    public static async Task WriteAtomicallyAsync(string path, Stream source)
+    {
+        path = Path.GetFullPath(path);
+        CreateParentDirectory(path);
+
+        var temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
+        var file = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (file)
+            {
+                await source.CopyToAsync(file);
+            }
+
+            if (File.Exists(path))
+                File.Replace(temporaryPath, path, null);
+            else
+                File.Move(temporaryPath, path);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
+    }
+
     public static string NormalizePath(string path)
     {
         return Path.GetFullPath(path)

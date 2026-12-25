@@ -1,16 +1,19 @@
 # Preserving installed loader profiles (#167)
 
-Fabric and Quilt now write to a unique sibling file so an interrupted reinstall
-cannot truncate the installed profile. The helper parses the staged bytes as a
-JSON object, closes the stream, then replaces the destination or moves the file
-into place on first install. It removes the temporary file on failure.
+Fabric and Quilt pass the response stream to IOUtil.WriteAtomicallyAsync.
+It copies the bytes to a unique sibling file, closes it, then replaces the
+destination or moves the file into place on first install. A failed copy
+leaves the original intact and the helper removes the temporary file.
 
-Both installers supplied identical copy callbacks, so LoaderProfileFile.WriteAsync
-now copies the response stream directly. When integrating #212, replace that
-single copy with the alias-aware JSON writer from LoaderProfile.InstallAsync
-and flush it to the staged file before validation.
+The initial implementation parsed the staged JSON and checked its root type.
+The revised scope limits the helper to atomic writes. If the stream ends
+normally, even malformed JSON replaces the old file. The version loader
+parses the profile when requested. Reinstalling can replace a damaged file.
+
+When integrating #212, serialize the profile with its local alias and pass
+the resulting stream to IOUtil.WriteAtomicallyAsync.
 
 Both LoaderProfileWriteTests cases passed on Linux with .NET 10 using local
-HTTP fixtures. They check first install, byte preservation after an IOException
-and truncated JSON, cleanup, and successful replacement. The netstandard2.0
-build passed. Windows file replacement was not exercised.
+HTTP fixtures. They check first install, byte preservation after an IOException,
+cleanup, and successful replacement. The netstandard2.0 build passed.
+Windows file replacement was not exercised.

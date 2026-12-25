@@ -9,7 +9,7 @@ public class LoaderProfileWriteTests
     [Theory]
     [InlineData("Fabric")]
     [InlineData("Quilt")]
-    public async Task ReinstallPublishesOnlyCompleteProfiles(string loader)
+    public async Task InterruptedReinstallPreservesExistingProfile(string loader)
     {
         var directory = Directory.CreateTempSubdirectory();
         try
@@ -33,8 +33,6 @@ public class LoaderProfileWriteTests
             await Assert.ThrowsAsync<IOException>(() => Install(new StreamContent(new InterruptedStream())));
             Assert.Equal(original, await File.ReadAllBytesAsync(file, token));
 
-            await Assert.ThrowsAnyAsync<JsonException>(() => Install(new StringContent("{\"id\":")));
-            Assert.Equal(original, await File.ReadAllBytesAsync(file, token));
             Assert.Equal(file, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(file)!)));
 
             await Install(new StringContent("""{"id":"local","mainClass":"New"}"""));
