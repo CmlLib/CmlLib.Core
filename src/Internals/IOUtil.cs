@@ -23,15 +23,37 @@ internal static class IOUtil
                 await source.CopyToAsync(file);
             }
 
-            if (File.Exists(path))
-                File.Replace(temporaryPath, path, null);
-            else
-                File.Move(temporaryPath, path);
+            MoveOverwrite(temporaryPath, path);
         }
-        finally
+        catch
         {
-            File.Delete(temporaryPath);
+            try
+            {
+                File.Delete(temporaryPath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Preserve the original write or move failure.
+            }
+
+            throw;
         }
+    }
+
+    public static void MoveOverwrite(string source, string destination)
+    {
+#if NETSTANDARD2_0
+        try
+        {
+            File.Move(source, destination);
+        }
+        catch (IOException) when (File.Exists(destination))
+        {
+            File.Replace(source, destination, null);
+        }
+#else
+        File.Move(source, destination, overwrite: true);
+#endif
     }
 
     public static string NormalizePath(string path)
