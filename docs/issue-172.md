@@ -9,11 +9,25 @@ are queued. Empty or unknown (nonpositive) totals yield a ratio of zero.
 
 If a progress callback throws, cancel and await the producer and both
 blocks before releasing progress storage. Preserve the original error.
-PR #133 also covers cleanup and handles a downstream failure that leaves
-the producer blocked on a full queue. That case remains separate.
 
-Run `dotnet test --project test --filter-class CmlLib.Core.Test.ParallelInstallerProgressTests`.
-Four of the original five cases failed on 6132e94, including the capacity-one
-timeout and empty batch NaN. All six passed after the refactor on SDK 10.0.116.
-The additional case checks that a blocked download stops before the caller
-receives the original progress callback exception.
+## Integration with PR #133
+
+Adapted the failure handling and six tests from PR #133 (10699ff) to the
+single reporting loop. Observe both blocks from the start so a download
+failure cancels blocked sends. Stop enqueueing when the checker declines
+a file. Internal cancellation preserves the worker error. If the caller
+already cancelled, a later read failure must not override that cancellation.
+Cleanup waits for in-flight workers, including those that ignore cancellation.
+
+## Verification
+
+Four of the five original progress cases failed on 6132e94. Before integration,
+the bounded download failure case timed out on 01cd5a3. During integration,
+a late I/O failure sometimes replaced caller cancellation. After fixing that
+race, all 12 tests passed on SDK 10.0.116 and the cancellation case passed
+five additional runs. The two callback tests cover cooperative cancellation
+and workers that continue until released.
+
+```sh
+dotnet test --project test --filter-class CmlLib.Core.Test.ParallelInstallerProgressTests --filter-class CmlLib.Core.Test.Installers.ParallelGameInstallerTests
+```

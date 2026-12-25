@@ -56,7 +56,10 @@ public class ParallelGameInstaller : GameInstallerBase
 
         using var pipelineCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var (firstBlock, lastBlock) = buildBlock(pipelineCancellation.Token);
-        var pipeline = runPipeline(gameFiles, firstBlock, lastBlock, pipelineCancellation.Token);
+        var completion = Task.WhenAll(
+            firstBlock.Completion,
+            cancelPipelineOnFailure(lastBlock, pipelineCancellation, cancellationToken));
+        var pipeline = runPipeline(gameFiles, firstBlock, completion, pipelineCancellation.Token);
 
         try
         {
@@ -70,16 +73,16 @@ public class ParallelGameInstaller : GameInstallerBase
             await pipeline;
             aggregateAndReportByteProgress();
         }
-        catch
+        catch (Exception error)
         {
             pipelineCancellation.Cancel();
             try
             {
-                await Task.WhenAll(pipeline, firstBlock.Completion, lastBlock.Completion);
+                await Task.WhenAll(pipeline, completion);
             }
-            catch
+            catch when (error is not OperationCanceledException || cancellationToken.IsCancellationRequested)
             {
-                // Preserve the original error if stopping the pipeline also fails.
+                // Only internal cancellation should give way to the worker failure.
             }
             throw;
         }
@@ -93,7 +96,7 @@ public class ParallelGameInstaller : GameInstallerBase
     private async Task runPipeline(
         IEnumerable<GameFile> gameFiles,
         ITargetBlock<GameFile> firstBlock,
-        IDataflowBlock lastBlock,
+        Task completion,
         CancellationToken cancellationToken)
     {
         var queue = new HashSet<GameFile>(GameFilePathComparer.Default);
@@ -112,11 +115,32 @@ public class ParallelGameInstaller : GameInstallerBase
             Interlocked.Increment(ref totalFiles);
 
             FireFileProgress(totalFiles, progressedFiles, gameFile.Name, InstallerEventType.Queued);
-            await firstBlock.SendAsync(gameFile, cancellationToken);
+            if (!await firstBlock.SendAsync(gameFile, cancellationToken))
+                break;
         }
 
         firstBlock.Complete();
-        await lastBlock.Completion;
+        await completion;
+    }
+
+    private static async Task cancelPipelineOnFailure(
+        IDataflowBlock lastBlock,
+        CancellationTokenSource pipelineCancellation,
+        CancellationToken callerToken)
+    {
+        try
+        {
+            await lastBlock.Completion;
+        }
+        catch
+        {
+            // A pending read can fail after the caller has already cancelled.
+            callerToken.ThrowIfCancellationRequested();
+
+            // A failed download block cannot drain a bounded queue to unblock SendAsync.
+            pipelineCancellation.Cancel();
+            throw;
+        }
     }
 
     private (ITargetBlock<GameFile>, IDataflowBlock) buildBlock(CancellationToken cancellationToken)
