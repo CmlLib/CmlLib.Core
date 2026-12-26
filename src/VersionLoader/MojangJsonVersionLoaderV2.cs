@@ -86,21 +86,37 @@ public class MojangJsonVersionLoaderV2 : IVersionLoader
 
     private async Task<JsonVersionManifestModel?> getManifest(CancellationToken cancellationToken)
     {
-        using var stream = await getManifestStream(cancellationToken);
-        var manifest = await JsonSerializer.DeserializeAsync(
-            stream, VersionJsonSerializerContext.Default.JsonVersionManifestModel, cancellationToken);
-        if (stream is PipedStream piped)
-            await piped.CompleteAsync(cancellationToken);
-
-        return manifest;
-    }
-
-    private async Task<Stream> getManifestStream(CancellationToken cancellationToken)
-    {
+        PipedStream piped;
         try
         {
-            // do not dispose res and resStream here! it will be returned as PipedStream
-            var res = await _httpClient.GetAsync(_endpoint, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            piped = await getManifestStream(cancellationToken);
+        }
+        catch (HttpRequestException) when (UseLocalManifestWhenError)
+        {
+            using var local = File.OpenRead(_localManifestPath);
+            return await parseManifest(local, cancellationToken);
+        }
+
+        using (piped)
+        {
+            var manifest = await parseManifest(piped, cancellationToken);
+            await piped.CompleteAsync(cancellationToken);
+            return manifest;
+        }
+    }
+
+    private static ValueTask<JsonVersionManifestModel?> parseManifest(
+        Stream stream, CancellationToken cancellationToken)
+    {
+        return JsonSerializer.DeserializeAsync(
+            stream, VersionJsonSerializerContext.Default.JsonVersionManifestModel, cancellationToken);
+    }
+
+    private async Task<PipedStream> getManifestStream(CancellationToken cancellationToken)
+    {
+        var res = await _httpClient.GetAsync(_endpoint, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        try
+        {
             res.EnsureSuccessStatusCode();
             var resStream = await res.Content.ReadAsStreamAsync();
 
@@ -108,12 +124,10 @@ public class MojangJsonVersionLoaderV2 : IVersionLoader
             var saveTo = File.Create(_localManifestPath);
             return new PipedStream(resStream, saveTo);
         }
-        catch (HttpRequestException)
+        catch
         {
-            if (!UseLocalManifestWhenError)
-                throw;
-
-            return File.OpenRead(_localManifestPath);
+            res.Dispose();
+            throw;
         }
     }
 }
