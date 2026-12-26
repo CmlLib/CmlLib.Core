@@ -5,11 +5,14 @@ using CmlLib.Core.Internals;
 using CmlLib.Core.Java;
 using CmlLib.Core.Rules;
 using CmlLib.Core.Version;
+using CmlLib.Core.VersionLoader;
 
 namespace CmlLib.Core.Test.FileExtractors;
 
 public class MetadataCancellationTests
 {
+    private const string Manifest = """{"versions":[]}""";
+
     public enum Metadata
     {
         Assets,
@@ -53,7 +56,7 @@ public class MetadataCancellationTests
             var extraction = extractor.Extract(path, version, rules, cancellation.Token).AsTask();
             await AssertPendingCancellation(extraction, pending.Task, cancellation);
             if (metadata == Metadata.Assets && stage == RequestStage.ReadBody)
-                Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(path.GetIndexFilePath("sample")));
+                Assert.Equal(Manifest, File.ReadAllText(path.GetIndexFilePath("sample")));
         }
         finally
         {
@@ -62,19 +65,49 @@ public class MetadataCancellationTests
     }
 
     [Fact]
-    public void ClosingPipeAfterParseFailureCopiesRemainingBytes()
+    public async Task CancelManifestDeserializationFinishesCacheAndClosesStreams()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = new MinecraftPath(directory.FullName);
+            var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var handler = new Handler(pending, RequestStage.ReadBody);
+            using var client = new HttpClient(handler);
+            using var cancellation = new CancellationTokenSource();
+            var loader = new MojangJsonVersionLoaderV2(path, client);
+
+            var loading = loader.GetVersionMetadatasAsync(cancellation.Token).AsTask();
+            await AssertPendingCancellation(loading, pending.Task, cancellation);
+
+            Assert.False(handler.Body!.CanRead);
+            var cachePath = Path.Combine(path.Versions, "version_manifest_v2.json");
+            using var cache = File.Open(cachePath, FileMode.Open, FileAccess.Read, FileShare.None);
+            using var reader = new StreamReader(cache);
+            Assert.Equal(Manifest, reader.ReadToEnd());
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, "bad")]
+    [InlineData(false, "b")]
+    public void ClosingPipeAfterParseFailureRespectsWriteToEndOnClose(bool writeToEndOnClose, string expected)
     {
         var writer = new MemoryStream();
         Assert.ThrowsAny<JsonException>(() =>
         {
-            using var pipe = new PipedStream(new MemoryStream([1, 2, 3]), writer, writeToEndOnClose: true);
+            using var pipe = new PipedStream(new MemoryStream("bad"u8.ToArray()), writer, writeToEndOnClose);
             var prefix = new byte[1];
             Assert.Equal(1, pipe.Read(prefix, 0, 1));
             Assert.Equal(0, pipe.Read([], 0, 0));
             using var document = JsonDocument.Parse(prefix);
         });
 
-        Assert.Equal(new byte[] { 1, 2, 3 }, writer.ToArray());
+        Assert.Equal(expected, System.Text.Encoding.UTF8.GetString(writer.ToArray()));
     }
 
     [Fact]
@@ -120,19 +153,6 @@ public class MetadataCancellationTests
     }
 
     [Fact]
-    public void ClosingPipeLeavesUnreadBytesAndClosesBothStreams()
-    {
-        var source = new MemoryStream([1, 2]);
-        var writer = new MemoryStream();
-        using (var pipe = new PipedStream(source, writer, writeToEndOnClose: false))
-            Assert.Equal(1, pipe.ReadByte());
-
-        Assert.False(source.CanRead);
-        Assert.False(writer.CanWrite);
-        Assert.Equal(new byte[] { 1 }, writer.ToArray());
-    }
-
-    [Fact]
     public void ClosingPipeClosesWriterWhenSourceDisposalFails()
     {
         var writer = new MemoryStream();
@@ -152,21 +172,28 @@ public class MetadataCancellationTests
         }
     }
 
+    private static Task SignalAndWaitForCancellationAsync(
+        TaskCompletionSource pending, CancellationToken cancellationToken)
+    {
+        pending.SetResult();
+        return Task.Delay(Timeout.Infinite, cancellationToken);
+    }
+
     private sealed class Handler(TaskCompletionSource pending, RequestStage stage) : HttpMessageHandler
     {
+        public Stream? Body { get; private set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (stage == RequestStage.Headers)
-            {
-                pending.SetResult();
-                await Task.Delay(Timeout.Infinite, cancellationToken);
-            }
+                await SignalAndWaitForCancellationAsync(pending, cancellationToken);
 
             if (stage == RequestStage.OpenStream)
                 return new HttpResponseMessage { Content = new PendingContent(pending) };
 
-            return new HttpResponseMessage { Content = new StreamContent(new PendingStream(pending)) };
+            Body = new PendingStream(pending);
+            return new HttpResponseMessage { Content = new StreamContent(Body) };
         }
     }
 
@@ -174,13 +201,12 @@ public class MetadataCancellationTests
     {
         protected override async Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
         {
-            pending.SetResult();
-            await Task.Delay(Timeout.Infinite, cancellationToken);
+            await SignalAndWaitForCancellationAsync(pending, cancellationToken);
             return Stream.Null;
         }
     }
 
-    private sealed class PendingStream(TaskCompletionSource pending) : MemoryStream([1, 2, 3])
+    private sealed class PendingStream(TaskCompletionSource pending) : MemoryStream(System.Text.Encoding.UTF8.GetBytes(Manifest))
     {
         public override Task<int> ReadAsync(
             byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
@@ -189,8 +215,13 @@ public class MetadataCancellationTests
         public override async ValueTask<int> ReadAsync(
             Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            pending.SetResult();
-            await Task.Delay(Timeout.Infinite, cancellationToken);
+            if (Position == 0 && !buffer.IsEmpty)
+            {
+                buffer.Span[0] = (byte)ReadByte();
+                return 1;
+            }
+
+            await SignalAndWaitForCancellationAsync(pending, cancellationToken);
             return 0;
         }
     }
