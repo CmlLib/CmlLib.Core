@@ -19,7 +19,7 @@ partial cache files. Asset cache publication is tracked separately in #149.
 The cancellation test now selects the extractor with explicit if/else branches
 to make the Java-specific path resolver setup clear. Production behavior is unchanged.
 
-The remote manifest helper returns a PipedStream. Only HTTP failures while
-opening it can trigger the optional local fallback. Both paths share the parser,
+The remote manifest helper returns null only when opening the stream raises
+an HttpRequestException and local fallback is enabled. Both paths share the parser,
 and only the download calls CompleteAsync. All three MojangJsonVersionLoaderTests
 passed, including remote loading and local fallback.

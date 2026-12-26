@@ -86,22 +86,27 @@ public class MojangJsonVersionLoaderV2 : IVersionLoader
 
     private async Task<JsonVersionManifestModel?> getManifest(CancellationToken cancellationToken)
     {
-        PipedStream piped;
-        try
-        {
-            piped = await getManifestStream(cancellationToken);
-        }
-        catch (HttpRequestException) when (UseLocalManifestWhenError)
+        using var piped = await tryGetRemoteManifestStream(cancellationToken);
+        if (piped == null)
         {
             using var local = File.OpenRead(_localManifestPath);
             return await parseManifest(local, cancellationToken);
         }
 
-        using (piped)
+        var manifest = await parseManifest(piped, cancellationToken);
+        await piped.CompleteAsync(cancellationToken);
+        return manifest;
+    }
+
+    private async Task<PipedStream?> tryGetRemoteManifestStream(CancellationToken cancellationToken)
+    {
+        try
         {
-            var manifest = await parseManifest(piped, cancellationToken);
-            await piped.CompleteAsync(cancellationToken);
-            return manifest;
+            return await getManifestStream(cancellationToken);
+        }
+        catch (HttpRequestException) when (UseLocalManifestWhenError)
+        {
+            return null;
         }
     }
 
