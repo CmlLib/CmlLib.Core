@@ -40,9 +40,13 @@ public static class Extensions
     
     public static IEnumerable<MArgument> ConcatInheritedGameArguments(this IVersion self, int maxDepth = 10)
     {
-        foreach (var version in self.EnumerateFromParent(maxDepth))
+        var versions = self.EnumerateFromParent(maxDepth).ToArray();
+        var legacySource = versions.LastOrDefault(v => v is JsonVersion { UsesLegacyGameArguments: true });
+
+        foreach (var version in versions)
         {
-            foreach (var item in version.GetGameArguments(version != self))
+            var isBaseVersion = version != self && version != legacySource;
+            foreach (var item in version.GetGameArguments(isBaseVersion))
             {
                 yield return item;
             }
