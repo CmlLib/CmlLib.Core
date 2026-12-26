@@ -14,20 +14,47 @@ public sealed class MinecraftLauncherBuilder
     public HttpClient HttpClient { get; set; } = HttpUtil.SharedHttpClient.Value;
     public IRulesEvaluator RulesEvaluator { get; set; } = new RulesEvaluator();
 
-    public Func<MinecraftPath, IJavaPathResolver> JavaPathResolverFactory { get; set; } =
-        path => new MinecraftJavaPathResolver(path);
+    public record DependencyContext
+    {
+        internal DependencyContext(MinecraftLauncherBuilder builder)
+        {
+            MinecraftPath = builder.MinecraftPath;
+            HttpClient = builder.HttpClient;
+            RulesEvaluator = builder.RulesEvaluator;
+        }
 
-    public Func<MinecraftPath, HttpClient, IVersionLoader> VersionLoaderFactory { get; set; } =
-        (path, client) => new MojangJsonVersionLoaderV2(path, client);
+        public MinecraftPath MinecraftPath { get; }
+        public HttpClient HttpClient { get; }
+        public IRulesEvaluator RulesEvaluator { get; }
+    }
 
-    public Func<HttpClient, IGameInstaller> GameInstallerFactory { get; set; } =
-        ParallelGameInstaller.CreateAsCoreCount;
+    public sealed record ComponentContext : DependencyContext
+    {
+        internal ComponentContext(DependencyContext dependencies, IJavaPathResolver resolver) : base(dependencies)
+        {
+            JavaPathResolver = resolver;
+        }
 
-    public Func<IRulesEvaluator, INativeLibraryExtractor> NativeLibraryExtractorFactory { get; set; } =
-        rules => new NativeLibraryExtractor(rules);
+        public IJavaPathResolver JavaPathResolver { get; }
+    }
 
-    public Func<HttpClient, IRulesEvaluator, IJavaPathResolver, DefaultFileExtractors> FileExtractorsFactory { get; set; } =
-        DefaultFileExtractors.CreateDefault;
+    public Func<DependencyContext, IJavaPathResolver> JavaPathResolverFactory { get; set; } =
+        context => new MinecraftJavaPathResolver(context.MinecraftPath);
+
+    public Func<ComponentContext, IVersionLoader> VersionLoaderFactory { get; set; } =
+        context => new MojangJsonVersionLoaderV2(context.MinecraftPath, context.HttpClient);
+
+    public Func<ComponentContext, IGameInstaller> GameInstallerFactory { get; set; } =
+        context => ParallelGameInstaller.CreateAsCoreCount(context.HttpClient);
+
+    public Func<ComponentContext, INativeLibraryExtractor> NativeLibraryExtractorFactory { get; set; } =
+        context => new NativeLibraryExtractor(context.RulesEvaluator);
+
+    public Func<ComponentContext, DefaultFileExtractors> FileExtractorsFactory { get; set; } =
+        context => DefaultFileExtractors.CreateDefault(
+            context.HttpClient,
+            context.RulesEvaluator,
+            context.JavaPathResolver);
 
     private Action<DefaultFileExtractors>? _configureFileExtractors;
 
@@ -39,22 +66,20 @@ public sealed class MinecraftLauncherBuilder
 
     public MinecraftLauncher Build()
     {
-        var path = MinecraftPath;
-        var client = HttpClient;
-        var rules = RulesEvaluator;
-        var resolver = JavaPathResolverFactory(path);
-
-        var extractors = FileExtractorsFactory(client, rules, resolver);
+        var dependencies = new DependencyContext(this);
+        var resolver = JavaPathResolverFactory(dependencies);
+        var context = new ComponentContext(dependencies, resolver);
+        var extractors = FileExtractorsFactory(context);
         _configureFileExtractors?.Invoke(extractors);
 
         var parameters = MinecraftLauncherParameters.CreateEmpty();
-        parameters.MinecraftPath = path;
-        parameters.HttpClient = client;
-        parameters.RulesEvaluator = rules;
-        parameters.JavaPathResolver = resolver;
-        parameters.VersionLoader = VersionLoaderFactory(path, client);
-        parameters.GameInstaller = GameInstallerFactory(client);
-        parameters.NativeLibraryExtractor = NativeLibraryExtractorFactory(rules);
+        parameters.MinecraftPath = context.MinecraftPath;
+        parameters.HttpClient = context.HttpClient;
+        parameters.RulesEvaluator = context.RulesEvaluator;
+        parameters.JavaPathResolver = context.JavaPathResolver;
+        parameters.VersionLoader = VersionLoaderFactory(context);
+        parameters.GameInstaller = GameInstallerFactory(context);
+        parameters.NativeLibraryExtractor = NativeLibraryExtractorFactory(context);
         parameters.FileExtractors = extractors.ToExtractorCollection();
 
         return new MinecraftLauncher(parameters);
