@@ -1,7 +1,8 @@
 # Metadata cancellation (#151)
 
 Asset extraction and Java catalog lookup now pass the caller token to HTTP requests
-and JSON parsing. The existing public Java resolver signature remains available.
+and JSON parsing. The Java resolver exposes a public overload that accepts a cancellation token
+and retains the original overload for binary compatibility.
 The cache pipe forwards asynchronous reads and writes with cancellation. After a successful
 parse, the asset index, version manifest and version metadata loaders explicitly
 call CompleteAsync on each cache pipe. This copies any remaining bytes with the

@@ -58,7 +58,7 @@ public class MinecraftJavaManifestResolver
     public Task<IEnumerable<MinecraftJavaManifestMetadata>> GetManifestsForOS(string os) =>
         GetManifestsForOS(os, CancellationToken.None);
 
-    internal async Task<IEnumerable<MinecraftJavaManifestMetadata>> GetManifestsForOS(
+    public async Task<IEnumerable<MinecraftJavaManifestMetadata>> GetManifestsForOS(
         string os, CancellationToken cancellationToken)
     {
         using var json = await requestJsonManifest(cancellationToken);
