@@ -6,3 +6,9 @@ and descriptions, and code reviews.
 
 This rule applies only to this repository and overrides shared instructions
 that require a different language for comments.
+
+# Async continuations
+
+`ConfigureAwait.Fody` applies `.ConfigureAwait(false)` by default in the
+`CmlLib.Core` project, as configured in `src/FodyWeavers.xml`. Omit redundant
+explicit calls to `.ConfigureAwait(false)` in this project.

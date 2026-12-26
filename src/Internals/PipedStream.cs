@@ -30,16 +30,17 @@ internal class PipedStream : Stream, IDisposable
     public override int Read(byte[] buffer, int offset, int count)
     {
         var read = _source.Read(buffer, offset, count);
-        _writer.Write(buffer, offset, read);
+        if (read > 0)
+            _writer.Write(buffer, offset, read);
         return read;
     }
 
     public override async Task<int> ReadAsync(
         byte[] buffer, int offset, int count, CancellationToken cancellationToken)
     {
-        var read = await _source.ReadAsync(buffer, offset, count, cancellationToken).ConfigureAwait(false);
+        var read = await _source.ReadAsync(buffer, offset, count, cancellationToken);
         if (read > 0)
-            await _writer.WriteAsync(buffer, offset, read, cancellationToken).ConfigureAwait(false);
+            await _writer.WriteAsync(buffer, offset, read, cancellationToken);
         return read;
     }
 

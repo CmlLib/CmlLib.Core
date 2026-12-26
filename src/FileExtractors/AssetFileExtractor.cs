@@ -46,7 +46,8 @@ public class AssetFileExtractor : IFileExtractor
         if (IOUtil.CheckFileValidation(indexFilePath, assets.Sha1))
         {
             using var local = File.OpenRead(indexFilePath);
-            return new JsonAssetIndex(assets.Id, await JsonDocument.ParseAsync(local, cancellationToken: cancellationToken));
+            var localJson = await JsonDocument.ParseAsync(local, cancellationToken: cancellationToken);
+            return new JsonAssetIndex(assets.Id, localJson);
         }
 
         if (string.IsNullOrEmpty(assets.Url))
