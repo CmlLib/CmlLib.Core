@@ -14,8 +14,13 @@ public class MinecraftLauncherParameters
     /// Creates the default launcher components using the default Minecraft path and shared HTTP client.
     /// </summary>
     /// <remarks>
-    /// The components capture their dependencies when this method runs.
-    /// If you replace a dependency later, also replace the components that should use it.
+    /// Replacing a property later does not update the default components that depend on it.
+    /// <para>
+    /// For example, if you replace <see cref="JavaPathResolver"/> alone, the launcher uses
+    /// the new resolver to find Java at launch, but the default <see cref="JavaFileExtractor"/>
+    /// still uses the original resolver for installation. To keep both paths consistent,
+    /// replace the extractor with one that uses the new resolver.
+    /// </para>
     /// </remarks>
     public static MinecraftLauncherParameters CreateDefault() => 
         CreateDefault(new MinecraftPath(), HttpUtil.SharedHttpClient.Value);
@@ -24,8 +29,13 @@ public class MinecraftLauncherParameters
     /// Creates the default launcher components using the specified Minecraft path and shared HTTP client.
     /// </summary>
     /// <remarks>
-    /// The components capture their dependencies when this method runs.
-    /// If you replace a dependency later, also replace the components that should use it.
+    /// Replacing a property later does not update the default components that depend on it.
+    /// <para>
+    /// For example, if you replace <see cref="JavaPathResolver"/> alone, the launcher uses
+    /// the new resolver to find Java at launch, but the default <see cref="JavaFileExtractor"/>
+    /// still uses the original resolver for installation. To keep both paths consistent,
+    /// replace the extractor with one that uses the new resolver.
+    /// </para>
     /// </remarks>
     public static MinecraftLauncherParameters CreateDefault(MinecraftPath path) =>
         CreateDefault(path, HttpUtil.SharedHttpClient.Value);
@@ -34,8 +44,13 @@ public class MinecraftLauncherParameters
     /// Creates the default launcher components using the specified Minecraft path and HTTP client.
     /// </summary>
     /// <remarks>
-    /// The components capture their dependencies when this method runs.
-    /// If you replace a dependency later, also replace the components that should use it.
+    /// Replacing a property later does not update the default components that depend on it.
+    /// <para>
+    /// For example, if you replace <see cref="JavaPathResolver"/> alone, the launcher uses
+    /// the new resolver to find Java at launch, but the default <see cref="JavaFileExtractor"/>
+    /// still uses the original resolver for installation. To keep both paths consistent,
+    /// replace the extractor with one that uses the new resolver.
+    /// </para>
     /// </remarks>
     public static MinecraftLauncherParameters CreateDefault(MinecraftPath path, HttpClient httpClient)
     {
@@ -95,9 +110,10 @@ public class MinecraftLauncherParameters
     /// Gets or sets the resolver for Java installation and executable paths.
     /// </summary>
     /// <remarks>
-    /// The default <see cref="JavaFileExtractor"/> keeps its original resolver.
-    /// If you replace this property, also replace the Java extractor in <see cref="FileExtractors"/>
-    /// with one that uses the same resolver so the launcher can find the Java binary it installs.
+    /// If you replace this property alone, the launcher may install Java in one directory
+    /// and look for it in another at launch. To keep the paths consistent, replace the
+    /// <see cref="JavaFileExtractor"/> in <see cref="FileExtractors"/> with one that uses
+    /// the same resolver.
     /// </remarks>
     public IJavaPathResolver? JavaPathResolver { get; set; }
     public FileExtractorCollection? FileExtractors { get; set; }
