@@ -14,49 +14,75 @@ public sealed class MinecraftLauncherBuilder
     public HttpClient HttpClient { get; set; } = HttpUtil.SharedHttpClient.Value;
     public IRulesEvaluator RulesEvaluator { get; set; } = new RulesEvaluator();
 
-    public record DependencyContext
+    public sealed class Context
     {
-        internal DependencyContext(MinecraftLauncherBuilder builder)
+        private readonly Lazy<IJavaPathResolver> _javaPathResolver;
+
+        internal Context(MinecraftLauncherBuilder builder)
         {
             MinecraftPath = builder.MinecraftPath;
             HttpClient = builder.HttpClient;
             RulesEvaluator = builder.RulesEvaluator;
+
+            var factory = builder._javaPathResolverFactory;
+            _javaPathResolver = new Lazy<IJavaPathResolver>(() => factory(this));
         }
 
         public MinecraftPath MinecraftPath { get; }
         public HttpClient HttpClient { get; }
         public IRulesEvaluator RulesEvaluator { get; }
+        public IJavaPathResolver JavaPathResolver => _javaPathResolver.Value;
     }
 
-    public sealed record ComponentContext : DependencyContext
-    {
-        internal ComponentContext(DependencyContext dependencies, IJavaPathResolver resolver) : base(dependencies)
-        {
-            JavaPathResolver = resolver;
-        }
-
-        public IJavaPathResolver JavaPathResolver { get; }
-    }
-
-    public Func<DependencyContext, IJavaPathResolver> JavaPathResolverFactory { get; set; } =
+    private Func<Context, IJavaPathResolver> _javaPathResolverFactory =
         context => new MinecraftJavaPathResolver(context.MinecraftPath);
 
-    public Func<ComponentContext, IVersionLoader> VersionLoaderFactory { get; set; } =
+    private Func<Context, IVersionLoader> _versionLoaderFactory =
         context => new MojangJsonVersionLoaderV2(context.MinecraftPath, context.HttpClient);
 
-    public Func<ComponentContext, IGameInstaller> GameInstallerFactory { get; set; } =
+    private Func<Context, IGameInstaller> _gameInstallerFactory =
         context => ParallelGameInstaller.CreateAsCoreCount(context.HttpClient);
 
-    public Func<ComponentContext, INativeLibraryExtractor> NativeLibraryExtractorFactory { get; set; } =
+    private Func<Context, INativeLibraryExtractor> _nativeLibraryExtractorFactory =
         context => new NativeLibraryExtractor(context.RulesEvaluator);
 
-    public Func<ComponentContext, DefaultFileExtractors> FileExtractorsFactory { get; set; } =
+    private Func<Context, DefaultFileExtractors> _fileExtractorsFactory =
         context => DefaultFileExtractors.CreateDefault(
             context.HttpClient,
             context.RulesEvaluator,
             context.JavaPathResolver);
 
     private Action<DefaultFileExtractors>? _configureFileExtractors;
+
+    public MinecraftLauncherBuilder SetJavaPathResolver(Func<Context, IJavaPathResolver> factory)
+    {
+        _javaPathResolverFactory = factory ?? throw new ArgumentNullException(nameof(factory));
+        return this;
+    }
+
+    public MinecraftLauncherBuilder SetVersionLoader(Func<Context, IVersionLoader> factory)
+    {
+        _versionLoaderFactory = factory ?? throw new ArgumentNullException(nameof(factory));
+        return this;
+    }
+
+    public MinecraftLauncherBuilder SetGameInstaller(Func<Context, IGameInstaller> factory)
+    {
+        _gameInstallerFactory = factory ?? throw new ArgumentNullException(nameof(factory));
+        return this;
+    }
+
+    public MinecraftLauncherBuilder SetNativeLibraryExtractor(Func<Context, INativeLibraryExtractor> factory)
+    {
+        _nativeLibraryExtractorFactory = factory ?? throw new ArgumentNullException(nameof(factory));
+        return this;
+    }
+
+    public MinecraftLauncherBuilder SetFileExtractors(Func<Context, DefaultFileExtractors> factory)
+    {
+        _fileExtractorsFactory = factory ?? throw new ArgumentNullException(nameof(factory));
+        return this;
+    }
 
     public MinecraftLauncherBuilder ConfigureFileExtractors(Action<DefaultFileExtractors> configure)
     {
@@ -66,10 +92,8 @@ public sealed class MinecraftLauncherBuilder
 
     public MinecraftLauncher Build()
     {
-        var dependencies = new DependencyContext(this);
-        var resolver = JavaPathResolverFactory(dependencies);
-        var context = new ComponentContext(dependencies, resolver);
-        var extractors = FileExtractorsFactory(context);
+        var context = new Context(this);
+        var extractors = _fileExtractorsFactory(context);
         _configureFileExtractors?.Invoke(extractors);
 
         var parameters = MinecraftLauncherParameters.CreateEmpty();
@@ -77,9 +101,9 @@ public sealed class MinecraftLauncherBuilder
         parameters.HttpClient = context.HttpClient;
         parameters.RulesEvaluator = context.RulesEvaluator;
         parameters.JavaPathResolver = context.JavaPathResolver;
-        parameters.VersionLoader = VersionLoaderFactory(context);
-        parameters.GameInstaller = GameInstallerFactory(context);
-        parameters.NativeLibraryExtractor = NativeLibraryExtractorFactory(context);
+        parameters.VersionLoader = _versionLoaderFactory(context);
+        parameters.GameInstaller = _gameInstallerFactory(context);
+        parameters.NativeLibraryExtractor = _nativeLibraryExtractorFactory(context);
         parameters.FileExtractors = extractors.ToExtractorCollection();
 
         return new MinecraftLauncher(parameters);
