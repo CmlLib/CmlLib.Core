@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CmlLib.Core.FileExtractors;
 using CmlLib.Core.Files;
 using CmlLib.Core.Internals;
@@ -51,6 +52,8 @@ public class MetadataCancellationTests
 
             var extraction = extractor.Extract(path, version, rules, cancellation.Token).AsTask();
             await AssertPendingCancellation(extraction, pending.Task, cancellation);
+            if (metadata == Metadata.Assets && stage == RequestStage.ReadBody)
+                Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(path.GetIndexFilePath("sample")));
         }
         finally
         {
@@ -59,46 +62,49 @@ public class MetadataCancellationTests
     }
 
     [Fact]
-    public async Task CompleteCopiesOnlyRemainingBytesAfterPartialRead()
+    public void ClosingPipeAfterParseFailureCopiesRemainingBytes()
     {
         var writer = new MemoryStream();
-        using var pipe = new PipedStream(new MemoryStream([1, 2, 3]), writer);
-        Assert.Equal(1, pipe.ReadByte());
-        Assert.Equal(0, pipe.Read([], 0, 0));
-
-        await pipe.CompleteAsync(TestContext.Current.CancellationToken);
+        Assert.ThrowsAny<JsonException>(() =>
+        {
+            using var pipe = new PipedStream(new MemoryStream([1, 2, 3]), writer, writeToEndOnClose: true);
+            var prefix = new byte[1];
+            Assert.Equal(1, pipe.Read(prefix, 0, 1));
+            Assert.Equal(0, pipe.Read([], 0, 0));
+            using var document = JsonDocument.Parse(prefix);
+        });
 
         Assert.Equal(new byte[] { 1, 2, 3 }, writer.ToArray());
     }
 
     [Fact]
-    public async Task CompleteSkipsCopyAfterEndOfStream()
+    public async Task ClosingPipeSkipsCopyAfterEndOfStream()
     {
         var source = new MemoryStream([1]);
         var writer = new MemoryStream();
-        using var pipe = new PipedStream(source, writer);
-        var token = TestContext.Current.CancellationToken;
-        var buffer = new byte[1];
-        Assert.Equal(1, await pipe.ReadAsync(buffer, token));
-        Assert.Equal(0, await pipe.ReadAsync(buffer, token));
-        source.Dispose();
-
-        await pipe.CompleteAsync(token);
+        using (var pipe = new PipedStream(source, writer, writeToEndOnClose: true))
+        {
+            var token = TestContext.Current.CancellationToken;
+            var buffer = new byte[1];
+            Assert.Equal(1, await pipe.ReadAsync(buffer, token));
+            Assert.Equal(0, await pipe.ReadAsync(buffer, token));
+            source.Dispose();
+        }
 
         Assert.Equal(new byte[] { 1 }, writer.ToArray());
     }
 
     [Fact]
-    public async Task CancelPendingCompletion()
+    public void ClosingPipeClosesBothStreamsWhenCopyFails()
     {
-        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var cancellation = new CancellationTokenSource();
-        var writer = new MemoryStream();
-        using var pipe = new PipedStream(new PendingStream(pending), writer);
+        var source = new MemoryStream([1, 2]);
+        var writer = new MemoryStream(new byte[1]);
+        var pipe = new PipedStream(source, writer, writeToEndOnClose: true);
 
-        var completion = pipe.CompleteAsync(cancellation.Token);
-        await AssertPendingCancellation(completion, pending.Task, cancellation);
-        Assert.Equal(0, writer.Length);
+        Assert.Throws<NotSupportedException>(() => pipe.Dispose());
+        Assert.False(source.CanRead);
+        Assert.False(writer.CanWrite);
+        pipe.Dispose();
     }
 
     private static async Task AssertPendingCancellation(
@@ -118,7 +124,7 @@ public class MetadataCancellationTests
     {
         var source = new MemoryStream([1, 2]);
         var writer = new MemoryStream();
-        using (var pipe = new PipedStream(source, writer))
+        using (var pipe = new PipedStream(source, writer, writeToEndOnClose: false))
             Assert.Equal(1, pipe.ReadByte());
 
         Assert.False(source.CanRead);
@@ -130,7 +136,7 @@ public class MetadataCancellationTests
     public void ClosingPipeClosesWriterWhenSourceDisposalFails()
     {
         var writer = new MemoryStream();
-        var pipe = new PipedStream(new ThrowingStream(), writer);
+        var pipe = new PipedStream(new ThrowingStream(), writer, writeToEndOnClose: true);
 
         Assert.Throws<IOException>(() => pipe.Dispose());
         Assert.False(writer.CanWrite);
@@ -174,7 +180,7 @@ public class MetadataCancellationTests
         }
     }
 
-    private sealed class PendingStream(TaskCompletionSource pending) : MemoryStream
+    private sealed class PendingStream(TaskCompletionSource pending) : MemoryStream([1, 2, 3])
     {
         public override Task<int> ReadAsync(
             byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>

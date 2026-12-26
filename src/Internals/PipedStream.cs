@@ -4,12 +4,15 @@ internal class PipedStream : Stream, IDisposable
 {
     private readonly Stream _source;
     private readonly Stream _writer;
+    private readonly bool _writeToEndOnClose;
     private bool _reachedEnd;
+    private bool _disposed;
 
-    public PipedStream(Stream source, Stream writer)
+    public PipedStream(Stream source, Stream writer, bool writeToEndOnClose)
     {
         _source = source;
         _writer = writer;
+        _writeToEndOnClose = writeToEndOnClose;
     }
 
     public override bool CanRead => _source.CanRead;
@@ -43,19 +46,16 @@ internal class PipedStream : Stream, IDisposable
     {
         var read = await _source.ReadAsync(buffer, offset, count, cancellationToken);
         if (read > 0)
-            await _writer.WriteAsync(buffer, offset, read, cancellationToken);
+        {
+            // Once read, these bytes cannot be recovered by the final copy.
+            var writeToken = cancellationToken;
+            if (_writeToEndOnClose)
+                writeToken = CancellationToken.None;
+            await _writer.WriteAsync(buffer, offset, read, writeToken);
+        }
         else if (count > 0)
             _reachedEnd = true;
         return read;
-    }
-
-    public async Task CompleteAsync(CancellationToken cancellationToken)
-    {
-        if (_reachedEnd)
-            return;
-
-        await _source.CopyToAsync(_writer, StreamHelper.GetCopyBufferSize(_source), cancellationToken);
-        _reachedEnd = true;
     }
 
     public override long Seek(long offset, SeekOrigin origin)
@@ -75,16 +75,13 @@ internal class PipedStream : Stream, IDisposable
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_disposed)
         {
-            try
-            {
-                _source.Dispose();
-            }
-            finally
-            {
-                _writer.Dispose();
-            }
+            _disposed = true;
+            using var writer = _writer;
+            using var source = _source;
+            if (_writeToEndOnClose && !_reachedEnd)
+                source.CopyTo(writer);
         }
         base.Dispose(disposing);
     }

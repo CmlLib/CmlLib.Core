@@ -58,18 +58,9 @@ public class AssetFileExtractor : IFileExtractor
             assets.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
         using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var piped = new PipedStream(stream, File.Create(indexFilePath));
+        using var piped = new PipedStream(stream, File.Create(indexFilePath), writeToEndOnClose: true);
         var json = await JsonDocument.ParseAsync(piped, cancellationToken: cancellationToken);
-        try
-        {
-            await piped.CompleteAsync(cancellationToken);
-            return new JsonAssetIndex(assets.Id, json);
-        }
-        catch
-        {
-            json.Dispose();
-            throw;
-        }
+        return new JsonAssetIndex(assets.Id, json);
     }
 
     public static class Extractor

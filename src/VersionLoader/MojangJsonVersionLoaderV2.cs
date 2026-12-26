@@ -93,9 +93,7 @@ public class MojangJsonVersionLoaderV2 : IVersionLoader
             return await parseManifest(local, cancellationToken);
         }
 
-        var manifest = await parseManifest(piped, cancellationToken);
-        await piped.CompleteAsync(cancellationToken);
-        return manifest;
+        return await parseManifest(piped, cancellationToken);
     }
 
     private async Task<PipedStream?> tryGetRemoteManifestStream(CancellationToken cancellationToken)
@@ -127,7 +125,7 @@ public class MojangJsonVersionLoaderV2 : IVersionLoader
 
             IOUtil.CreateParentDirectory(_localManifestPath);
             var saveTo = File.Create(_localManifestPath);
-            return new PipedStream(resStream, saveTo);
+            return new PipedStream(resStream, saveTo, writeToEndOnClose: true);
         }
         catch
         {
