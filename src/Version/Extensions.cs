@@ -62,12 +62,26 @@ public static class Extensions
 
     public static IEnumerable<IVersion> EnumerateToParent(this IVersion version)
     {
+        var visited = new HashSet<IVersion>(VersionReferenceComparer.Instance);
         IVersion? current = version;
         while (current != null)
         {
+            if (!visited.Add(current))
+                throw VersionDependencyException.CreateCircularDependencyException(current.Id);
+
             yield return current;
             current = current.ParentVersion;
         }
+    }
+
+    private sealed class VersionReferenceComparer : IEqualityComparer<IVersion>
+    {
+        public static readonly VersionReferenceComparer Instance = new();
+
+        public bool Equals(IVersion? x, IVersion? y) => ReferenceEquals(x, y);
+
+        public int GetHashCode(IVersion obj) =>
+            System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
     }
 
     public static IEnumerable<IVersion> EnumerateFromParent(this IVersion version, int maxDepth)
