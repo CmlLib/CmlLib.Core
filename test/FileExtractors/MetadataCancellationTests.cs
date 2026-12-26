@@ -49,6 +49,54 @@ public class MetadataCancellationTests
     }
 
     [Fact]
+    public async Task CompleteCopiesOnlyRemainingBytesAfterPartialRead()
+    {
+        var writer = new MemoryStream();
+        using var pipe = new PipedStream(new MemoryStream([1, 2, 3]), writer);
+        Assert.Equal(1, pipe.ReadByte());
+        Assert.Equal(0, pipe.Read([], 0, 0));
+
+        await pipe.CompleteAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new byte[] { 1, 2, 3 }, writer.ToArray());
+    }
+
+    [Fact]
+    public async Task CompleteSkipsCopyAfterEndOfStream()
+    {
+        var source = new MemoryStream([1]);
+        var writer = new MemoryStream();
+        using var pipe = new PipedStream(source, writer);
+        var token = TestContext.Current.CancellationToken;
+        var buffer = new byte[1];
+        Assert.Equal(1, await pipe.ReadAsync(buffer, token));
+        Assert.Equal(0, await pipe.ReadAsync(buffer, token));
+        source.Dispose();
+
+        await pipe.CompleteAsync(token);
+
+        Assert.Equal(new byte[] { 1 }, writer.ToArray());
+    }
+
+    [Fact]
+    public async Task CancelPendingCompletion()
+    {
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancellation = new CancellationTokenSource();
+        var writer = new MemoryStream();
+        using var pipe = new PipedStream(new PendingStream(pending), writer);
+        var token = TestContext.Current.CancellationToken;
+
+        var completion = pipe.CompleteAsync(cancellation.Token);
+        await pending.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => completion.WaitAsync(TimeSpan.FromSeconds(5), token));
+        Assert.Equal(0, writer.Length);
+    }
+
+    [Fact]
     public void ClosingPipeLeavesUnreadBytesAndClosesBothStreams()
     {
         var source = new MemoryStream([1, 2]);

@@ -4,6 +4,7 @@ internal class PipedStream : Stream, IDisposable
 {
     private readonly Stream _source;
     private readonly Stream _writer;
+    private bool _reachedEnd;
 
     public PipedStream(Stream source, Stream writer)
     {
@@ -32,6 +33,8 @@ internal class PipedStream : Stream, IDisposable
         var read = _source.Read(buffer, offset, count);
         if (read > 0)
             _writer.Write(buffer, offset, read);
+        else if (count > 0)
+            _reachedEnd = true;
         return read;
     }
 
@@ -41,7 +44,18 @@ internal class PipedStream : Stream, IDisposable
         var read = await _source.ReadAsync(buffer, offset, count, cancellationToken);
         if (read > 0)
             await _writer.WriteAsync(buffer, offset, read, cancellationToken);
+        else if (count > 0)
+            _reachedEnd = true;
         return read;
+    }
+
+    public async Task CompleteAsync(CancellationToken cancellationToken)
+    {
+        if (_reachedEnd)
+            return;
+
+        await _source.CopyToAsync(_writer, StreamHelper.GetCopyBufferSize(_source), cancellationToken);
+        _reachedEnd = true;
     }
 
     public override long Seek(long offset, SeekOrigin origin)

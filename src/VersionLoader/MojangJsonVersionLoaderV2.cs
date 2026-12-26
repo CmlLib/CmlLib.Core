@@ -87,7 +87,12 @@ public class MojangJsonVersionLoaderV2 : IVersionLoader
     private async Task<JsonVersionManifestModel?> getManifest(CancellationToken cancellationToken)
     {
         using var stream = await getManifestStream(cancellationToken);
-        return await JsonSerializer.DeserializeAsync(stream, VersionJsonSerializerContext.Default.JsonVersionManifestModel, cancellationToken);
+        var manifest = await JsonSerializer.DeserializeAsync(
+            stream, VersionJsonSerializerContext.Default.JsonVersionManifestModel, cancellationToken);
+        if (stream is PipedStream piped)
+            await piped.CompleteAsync(cancellationToken);
+
+        return manifest;
     }
 
     private async Task<Stream> getManifestStream(CancellationToken cancellationToken)

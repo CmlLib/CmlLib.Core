@@ -60,7 +60,16 @@ public class AssetFileExtractor : IFileExtractor
         using var stream = await response.Content.ReadAsStreamAsync();
         using var piped = new PipedStream(stream, File.Create(indexFilePath));
         var json = await JsonDocument.ParseAsync(piped, cancellationToken: cancellationToken);
-        return new JsonAssetIndex(assets.Id, json);
+        try
+        {
+            await piped.CompleteAsync(cancellationToken);
+            return new JsonAssetIndex(assets.Id, json);
+        }
+        catch
+        {
+            json.Dispose();
+            throw;
+        }
     }
 
     public static class Extractor
