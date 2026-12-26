@@ -77,32 +77,37 @@ public class AssetFileExtractor : IFileExtractor
         public static IEnumerable<GameFile> ExtractTasksFromAssetIndex(
             IAssetIndex assetIndex, MinecraftPath path, string assetServer, bool dispose)
         {
-            if (assetServer.Last() != '/')
-                assetServer += '/';
-
-            foreach (var assetObject in assetIndex.EnumerateAssetObjects())
+            try
             {
-                var hashName = assetObject.Hash.Substring(0, 2) + "/" + assetObject.Hash;
-                var hashPath = IOUtil.NormalizePath(Path.Combine(path.GetAssetObjectPath(assetIndex.Id), hashName));
+                if (assetServer.Last() != '/')
+                    assetServer += '/';
 
-                var copyPath = new List<string>(2);
-                if (assetIndex.IsVirtual)
-                    copyPath.Add(IOUtil.NormalizePath(Path.Combine(path.GetAssetLegacyPath(assetIndex.Id), assetObject.Name)));
-                if (assetIndex.MapToResources)
-                    copyPath.Add(IOUtil.NormalizePath(Path.Combine(path.Resource, assetObject.Name)));
-
-                yield return new GameFile(assetObject.Name)
+                foreach (var assetObject in assetIndex.EnumerateAssetObjects())
                 {
-                    Path = hashPath,
-                    Hash = assetObject.Hash,
-                    Size = assetObject.Size,
-                    Url = assetServer + hashName,
-                    UpdateTask = copyPath.Select(path => new FileCopyTask(path))
-                };
-            }
+                    var hashName = assetObject.Hash.Substring(0, 2) + "/" + assetObject.Hash;
+                    var hashPath = IOUtil.NormalizePath(Path.Combine(path.GetAssetObjectPath(assetIndex.Id), hashName));
 
-            if (dispose && assetIndex is IDisposable disposableAssetIndex)
-                disposableAssetIndex.Dispose();
+                    var copyPath = new List<string>(2);
+                    if (assetIndex.IsVirtual)
+                        copyPath.Add(IOUtil.NormalizePath(Path.Combine(path.GetAssetLegacyPath(assetIndex.Id), assetObject.Name)));
+                    if (assetIndex.MapToResources)
+                        copyPath.Add(IOUtil.NormalizePath(Path.Combine(path.Resource, assetObject.Name)));
+
+                    yield return new GameFile(assetObject.Name)
+                    {
+                        Path = hashPath,
+                        Hash = assetObject.Hash,
+                        Size = assetObject.Size,
+                        Url = assetServer + hashName,
+                        UpdateTask = copyPath.Select(path => new FileCopyTask(path))
+                    };
+                }
+            }
+            finally
+            {
+                if (dispose && assetIndex is IDisposable disposableAssetIndex)
+                    disposableAssetIndex.Dispose();
+            }
         }
     }
 }

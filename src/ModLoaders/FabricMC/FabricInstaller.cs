@@ -65,7 +65,7 @@ public class FabricInstaller
     private IEnumerable<FabricLoader> parseLoaders(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Array)
-            Enumerable.Empty<FabricLoader>();
+            yield break;
 
         foreach (var item in root.EnumerateArray())
         {
@@ -111,9 +111,7 @@ public class FabricInstaller
     private async Task<string> installProfile(Stream profileStream, MinecraftPath installTo, string versionName)
     {
         var versionJsonPath = installTo.GetVersionJsonPath(versionName);
-        IOUtil.CreateParentDirectory(versionJsonPath);
-        using var versionJsonFileStream = File.Create(versionJsonPath);
-        await profileStream.CopyToAsync(versionJsonFileStream);
+        await IOUtil.WriteAtomicallyAsync(versionJsonPath, profileStream);
         return versionName;
     }
 }

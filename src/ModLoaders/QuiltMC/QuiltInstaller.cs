@@ -59,13 +59,13 @@ public class QuiltInstaller
 
     public async Task<Stream> GetProfileJson(string gameVersion, string loaderVersion)
     {
-        return await _httpClient.GetStreamAsync($"{DefaultApiServerHost}/v3/versions/loader/{gameVersion}/{loaderVersion}/profile/json");
+        return await _httpClient.GetStreamAsync($"{_host}/v3/versions/loader/{gameVersion}/{loaderVersion}/profile/json");
     }
 
     private IEnumerable<QuiltLoader> parseLoaders(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Array)
-            Enumerable.Empty<QuiltLoader>();
+            yield break;
 
         foreach (var item in root.EnumerateArray())
         {
@@ -111,9 +111,7 @@ public class QuiltInstaller
     private async Task<string> installProfile(Stream profileStream, MinecraftPath installTo, string versionName)
     {
         var versionJsonPath = installTo.GetVersionJsonPath(versionName);
-        IOUtil.CreateParentDirectory(versionJsonPath);
-        using var versionJsonFileStream = File.Create(versionJsonPath);
-        await profileStream.CopyToAsync(versionJsonFileStream);
+        await IOUtil.WriteAtomicallyAsync(versionJsonPath, profileStream);
         return versionName;
     }
 }

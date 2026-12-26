@@ -23,10 +23,10 @@ public class BasicGameInstaller : GameInstallerBase
             if (string.IsNullOrEmpty(gameFile.Url) || string.IsNullOrEmpty(gameFile.Path))
                 continue;
 
-            if (!queue.Add(gameFile))
+            if (IsExcludedPath(gameFile.Path))
                 continue;
             
-            if (IsExcludedPath(gameFile.Path))
+            if (!queue.Add(gameFile))
                 continue;
 
             totalBytes += gameFile.Size;

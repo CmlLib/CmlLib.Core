@@ -69,7 +69,7 @@ public class MinecraftArgumentBuilder
 
     public void TryAddClassPath()
     {
-        if (!ContainsKey("-cp"))
+        if (!ContainsKey("-cp") && !ContainsKey("-classpath") && !ContainsKey("--class-path"))
             AddArguments(["-cp", "${classpath}"]);
     }
 
@@ -88,13 +88,13 @@ public class MinecraftArgumentBuilder
     public void TryAddDockName(string dockName)
     {
         if (!ContainsKey("-Xdock:name"))
-            AddArguments(["-Xdock:name", dockName]);
+            AddArguments([$"-Xdock:name={dockName}"]);
     }
 
     public void TryAddDockIcon(string dockIcon)
     {
         if (!ContainsKey("-Xdock:icon"))
-            AddArguments(["-Xdock:icon", dockIcon]);
+            AddArguments([$"-Xdock:icon={dockIcon}"]);
     }
 
     public void SetDemo()
