@@ -10,13 +10,23 @@ namespace CmlLib.Core;
 
 public class MinecraftLauncherParameters
 {
-    public static MinecraftLauncherParameters CreateDefault() => 
-        CreateDefault(new MinecraftPath(), HttpUtil.SharedHttpClient.Value);
+    private const string CreateDefaultMessage =
+        "Replacing dependencies does not update existing components. " +
+        "Use a MinecraftLauncher constructor for defaults or CreateEmpty() to configure all components explicitly.";
 
+    [Obsolete(CreateDefaultMessage)]
+    public static MinecraftLauncherParameters CreateDefault() =>
+        CreateDefaultsForLauncher(new MinecraftPath(), HttpUtil.SharedHttpClient.Value);
+
+    [Obsolete(CreateDefaultMessage)]
     public static MinecraftLauncherParameters CreateDefault(MinecraftPath path) =>
-        CreateDefault(path, HttpUtil.SharedHttpClient.Value);
+        CreateDefaultsForLauncher(path, HttpUtil.SharedHttpClient.Value);
 
-    public static MinecraftLauncherParameters CreateDefault(MinecraftPath path, HttpClient httpClient)
+    [Obsolete(CreateDefaultMessage)]
+    public static MinecraftLauncherParameters CreateDefault(MinecraftPath path, HttpClient httpClient) =>
+        CreateDefaultsForLauncher(path, httpClient);
+
+    internal static MinecraftLauncherParameters CreateDefaultsForLauncher(MinecraftPath path, HttpClient httpClient)
     {
         var parameters = new MinecraftLauncherParameters();
         parameters.HttpClient = httpClient;

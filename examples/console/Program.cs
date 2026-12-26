@@ -38,8 +38,7 @@ class Program
         var sw = new Stopwatch();
 
         // initialize launcher
-        var parameters = MinecraftLauncherParameters.CreateDefault();
-        var launcher = new MinecraftLauncher(parameters);
+        var launcher = new MinecraftLauncher();
 
         // list versions
         var versions = await launcher.GetAllVersionsAsync();

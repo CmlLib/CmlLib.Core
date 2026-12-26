@@ -41,8 +41,7 @@ namespace CmlLibWinFormSample
         {
             txtPath.Text = path.BasePath;
 
-            var parameters = MinecraftLauncherParameters.CreateDefault(path, _httpClient);
-            launcher = new MinecraftLauncher(parameters);
+            launcher = new MinecraftLauncher(path, _httpClient);
             await refreshVersions();
         }
 

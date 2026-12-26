@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CmlLib.Core.FileExtractors;
 using CmlLib.Core.Installers;
+using CmlLib.Core.Internals;
 using CmlLib.Core.Java;
 using CmlLib.Core.Natives;
 using CmlLib.Core.ProcessBuilder;
@@ -37,13 +38,18 @@ public class MinecraftLauncher
     }
 
     public MinecraftLauncher(string path) : 
-        this(MinecraftLauncherParameters.CreateDefault(new MinecraftPath(path)))
+        this(new MinecraftPath(path))
     {
 
     }
 
     public MinecraftLauncher(MinecraftPath path) : 
-        this(MinecraftLauncherParameters.CreateDefault(path))
+        this(path, HttpUtil.SharedHttpClient.Value)
+    {
+    }
+
+    public MinecraftLauncher(MinecraftPath path, HttpClient httpClient) :
+        this(MinecraftLauncherParameters.CreateDefaultsForLauncher(path, httpClient))
     {
 
     }
