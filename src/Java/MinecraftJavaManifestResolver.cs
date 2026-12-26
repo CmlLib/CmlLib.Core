@@ -37,7 +37,7 @@ public class MinecraftJavaManifestResolver
 
     public async Task<IEnumerable<MinecraftJavaManifestMetadata>> GetAllManifests()
     {
-        using var json = await requestJsonManifest();
+        using var json = await requestJsonManifest(ManifestServer, CancellationToken.None);
         var root = json.RootElement;
 
         var list = new List<MinecraftJavaManifestMetadata>();
@@ -55,9 +55,13 @@ public class MinecraftJavaManifestResolver
         return list;
     }
 
-    public async Task<IEnumerable<MinecraftJavaManifestMetadata>> GetManifestsForOS(string os)
+    public Task<IEnumerable<MinecraftJavaManifestMetadata>> GetManifestsForOS(string os) =>
+        GetManifestsForOS(os, CancellationToken.None);
+
+    public async Task<IEnumerable<MinecraftJavaManifestMetadata>> GetManifestsForOS(
+        string os, CancellationToken cancellationToken)
     {
-        using var json = await requestJsonManifest();
+        using var json = await requestJsonManifest(ManifestServer, cancellationToken);
         var components = json.RootElement
             .GetPropertyOrNull(os)?
             .EnumerateObject();
@@ -68,10 +72,13 @@ public class MinecraftJavaManifestResolver
         return enumerateComponents(os, components).ToArray();
     }
 
-    private async Task<JsonDocument> requestJsonManifest()
+    private async Task<JsonDocument> requestJsonManifest(string url, CancellationToken cancellationToken)
     {
-        using var stream = await _httpClient.GetStreamAsync(ManifestServer);
-        return await JsonDocument.ParseAsync(stream);
+        using var response = await _httpClient.GetAsync(
+            url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
     }
 
     private IEnumerable<MinecraftJavaManifestMetadata> enumerateComponents(string osName, IEnumerable<JsonProperty> components)
@@ -116,13 +123,7 @@ public class MinecraftJavaManifestResolver
         string manifestUrl, 
         CancellationToken cancellationToken)
     {
-        using var res = await _httpClient.GetAsync(
-            manifestUrl,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken);
-        res.EnsureSuccessStatusCode();
-        using var stream = await res.Content.ReadAsStreamAsync();
-        var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken); // should be disposed after extraction
+        var json = await requestJsonManifest(manifestUrl, cancellationToken);
         return parseJavaFilesAndDispose(json);
     }
 
