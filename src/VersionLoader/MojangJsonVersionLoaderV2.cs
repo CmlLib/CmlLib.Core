@@ -123,7 +123,7 @@ public class MojangJsonVersionLoaderV2 : IVersionLoader
         try
         {
             res.EnsureSuccessStatusCode();
-            var resStream = await res.Content.ReadAsStreamAsync();
+            var resStream = await res.Content.ReadAsStreamAsync(cancellationToken);
 
             IOUtil.CreateParentDirectory(_localManifestPath);
             var saveTo = File.Create(_localManifestPath);

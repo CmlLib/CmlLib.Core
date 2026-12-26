@@ -9,12 +9,27 @@ namespace CmlLib.Core.Test.FileExtractors;
 
 public class MetadataCancellationTests
 {
+    public enum Metadata
+    {
+        Assets,
+        Java
+    }
+
+    public enum RequestStage
+    {
+        Headers,
+        OpenStream,
+        ReadBody
+    }
+
     [Theory]
-    [InlineData("assets", false)]
-    [InlineData("assets", true)]
-    [InlineData("java", false)]
-    [InlineData("java", true)]
-    public async Task CancelPendingMetadataRequest(string metadata, bool readingBody)
+    [InlineData(Metadata.Assets, RequestStage.Headers)]
+    [InlineData(Metadata.Assets, RequestStage.OpenStream)]
+    [InlineData(Metadata.Assets, RequestStage.ReadBody)]
+    [InlineData(Metadata.Java, RequestStage.Headers)]
+    [InlineData(Metadata.Java, RequestStage.OpenStream)]
+    [InlineData(Metadata.Java, RequestStage.ReadBody)]
+    public async Task CancelPendingMetadataRequest(Metadata metadata, RequestStage stage)
     {
         var directory = Directory.CreateTempSubdirectory();
         try
@@ -26,21 +41,16 @@ public class MetadataCancellationTests
             };
             var rules = new RulesEvaluatorContext(new LauncherOSRule(LauncherOSRule.Linux, LauncherOSRule.X64, ""));
             var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var client = new HttpClient(new Handler(pending, readingBody));
+            using var client = new HttpClient(new Handler(pending, stage));
             using var cancellation = new CancellationTokenSource();
             IFileExtractor extractor;
-            if (metadata == "java")
+            if (metadata == Metadata.Java)
                 extractor = new JavaFileExtractor(client, new MinecraftJavaPathResolver(path));
             else
                 extractor = new AssetFileExtractor(client);
 
-            var testToken = TestContext.Current.CancellationToken;
             var extraction = extractor.Extract(path, version, rules, cancellation.Token).AsTask();
-            await pending.Task.WaitAsync(TimeSpan.FromSeconds(5), testToken);
-            cancellation.Cancel();
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => extraction.WaitAsync(TimeSpan.FromSeconds(5), testToken));
+            await AssertPendingCancellation(extraction, pending.Task, cancellation);
         }
         finally
         {
@@ -85,15 +95,22 @@ public class MetadataCancellationTests
         using var cancellation = new CancellationTokenSource();
         var writer = new MemoryStream();
         using var pipe = new PipedStream(new PendingStream(pending), writer);
-        var token = TestContext.Current.CancellationToken;
 
         var completion = pipe.CompleteAsync(cancellation.Token);
-        await pending.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+        await AssertPendingCancellation(completion, pending.Task, cancellation);
+        Assert.Equal(0, writer.Length);
+    }
+
+    private static async Task AssertPendingCancellation(
+        Task operation, Task pending, CancellationTokenSource cancellation)
+    {
+        var timeout = TimeSpan.FromSeconds(5);
+        var testToken = TestContext.Current.CancellationToken;
+        await pending.WaitAsync(timeout, testToken);
         cancellation.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => completion.WaitAsync(TimeSpan.FromSeconds(5), token));
-        Assert.Equal(0, writer.Length);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation)
+            .WaitAsync(timeout, testToken);
     }
 
     [Fact]
@@ -129,18 +146,31 @@ public class MetadataCancellationTests
         }
     }
 
-    private sealed class Handler(TaskCompletionSource pending, bool readingBody) : HttpMessageHandler
+    private sealed class Handler(TaskCompletionSource pending, RequestStage stage) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (!readingBody)
+            if (stage == RequestStage.Headers)
             {
                 pending.SetResult();
                 await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
+            if (stage == RequestStage.OpenStream)
+                return new HttpResponseMessage { Content = new PendingContent(pending) };
+
             return new HttpResponseMessage { Content = new StreamContent(new PendingStream(pending)) };
+        }
+    }
+
+    private sealed class PendingContent(TaskCompletionSource pending) : ByteArrayContent([])
+    {
+        protected override async Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
+        {
+            pending.SetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return Stream.Null;
         }
     }
 

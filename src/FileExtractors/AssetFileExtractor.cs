@@ -57,7 +57,7 @@ public class AssetFileExtractor : IFileExtractor
         using var response = await httpClient.GetAsync(
             assets.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
-        using var stream = await response.Content.ReadAsStreamAsync();
+        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var piped = new PipedStream(stream, File.Create(indexFilePath));
         var json = await JsonDocument.ParseAsync(piped, cancellationToken: cancellationToken);
         try

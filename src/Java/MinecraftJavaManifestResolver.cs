@@ -77,7 +77,7 @@ public class MinecraftJavaManifestResolver
         using var response = await _httpClient.GetAsync(
             ManifestServer, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
-        using var stream = await response.Content.ReadAsStreamAsync();
+        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
     }
 
@@ -128,7 +128,7 @@ public class MinecraftJavaManifestResolver
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
         res.EnsureSuccessStatusCode();
-        using var stream = await res.Content.ReadAsStreamAsync();
+        using var stream = await res.Content.ReadAsStreamAsync(cancellationToken);
         var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken); // should be disposed after extraction
         return parseJavaFilesAndDispose(json);
     }
