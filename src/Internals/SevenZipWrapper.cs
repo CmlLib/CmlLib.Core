@@ -2,31 +2,19 @@
 
 internal static class SevenZipWrapper
 {
-    public static void DecompressFileLZMA(string inFile, string outFile)
+    public static void DecompressFileLZMA(Stream input, string outFile)
     {
-        SevenZip.Compression.LZMA.Decoder coder = new SevenZip.Compression.LZMA.Decoder();
-        FileStream input = new FileStream(inFile, FileMode.Open);
-        FileStream output = new FileStream(outFile, FileMode.Create);
+        using var reader = new BinaryReader(input, System.Text.Encoding.UTF8, leaveOpen: true);
+        var properties = reader.ReadBytes(5);
+        var fileLengthBytes = reader.ReadBytes(8);
+        if (properties.Length != 5 || fileLengthBytes.Length != 8)
+            throw new InvalidDataException("Incomplete LZMA header.");
 
-        // Read the decoder properties
-        byte[] properties = new byte[5];
-        var readCount = input.Read(properties, 0, 5);
-
-        if (readCount < 5)
-            return;
-        
-        // Read in the decompress file size.
-        byte[] fileLengthBytes = new byte[8];
-        readCount = input.Read(fileLengthBytes, 0, 8);
-
-        if (readCount < 8)
-            return;
-        
-        long fileLength = BitConverter.ToInt64(fileLengthBytes, 0);
-
+        var fileLength = BitConverter.ToInt64(fileLengthBytes, 0);
+        var coder = new SevenZip.Compression.LZMA.Decoder();
         coder.SetDecoderProperties(properties);
+
+        using var output = File.Create(outFile);
         coder.Code(input, output, input.Length, fileLength, null);
-        output.Flush();
-        output.Close();
     }
 }
