@@ -8,22 +8,35 @@ using CmlLib.Core.VersionLoader;
 
 namespace CmlLib.Core;
 
-/// <summary>
-/// Configures the components used by <see cref="MinecraftLauncher"/>.
-/// </summary>
-/// <remarks>
-/// <see cref="CreateDefault()"/> creates the default components with their dependencies.
-/// Replacing a property leaves existing components bound to their original dependencies.
-/// Replace any components that should use the new dependency as well.
-/// </remarks>
 public class MinecraftLauncherParameters
 {
+    /// <summary>
+    /// Creates the default launcher components using the default Minecraft path and shared HTTP client.
+    /// </summary>
+    /// <remarks>
+    /// The components capture their dependencies when this method runs.
+    /// If you replace a dependency later, also replace the components that should use it.
+    /// </remarks>
     public static MinecraftLauncherParameters CreateDefault() => 
         CreateDefault(new MinecraftPath(), HttpUtil.SharedHttpClient.Value);
 
+    /// <summary>
+    /// Creates the default launcher components using the specified Minecraft path and shared HTTP client.
+    /// </summary>
+    /// <remarks>
+    /// The components capture their dependencies when this method runs.
+    /// If you replace a dependency later, also replace the components that should use it.
+    /// </remarks>
     public static MinecraftLauncherParameters CreateDefault(MinecraftPath path) =>
         CreateDefault(path, HttpUtil.SharedHttpClient.Value);
 
+    /// <summary>
+    /// Creates the default launcher components using the specified Minecraft path and HTTP client.
+    /// </summary>
+    /// <remarks>
+    /// The components capture their dependencies when this method runs.
+    /// If you replace a dependency later, also replace the components that should use it.
+    /// </remarks>
     public static MinecraftLauncherParameters CreateDefault(MinecraftPath path, HttpClient httpClient)
     {
         var parameters = new MinecraftLauncherParameters();
