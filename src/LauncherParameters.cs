@@ -4,11 +4,18 @@ using CmlLib.Core.Internals;
 using CmlLib.Core.Java;
 using CmlLib.Core.Natives;
 using CmlLib.Core.Rules;
-using CmlLib.Core.Version;
 using CmlLib.Core.VersionLoader;
 
 namespace CmlLib.Core;
 
+/// <summary>
+/// Configures the components used by <see cref="MinecraftLauncher"/>.
+/// </summary>
+/// <remarks>
+/// <see cref="CreateDefault()"/> creates the default components with their dependencies.
+/// Replacing a property leaves existing components bound to their original dependencies.
+/// Replace any components that should use the new dependency as well.
+/// </remarks>
 public class MinecraftLauncherParameters
 {
     public static MinecraftLauncherParameters CreateDefault() => 
@@ -32,12 +39,6 @@ public class MinecraftLauncherParameters
             parameters.RulesEvaluator, 
             parameters.JavaPathResolver);
         parameters.FileExtractors = extractors.ToExtractorCollection();
-        parameters._defaults = new ExtractorDefaults(
-            parameters.FileExtractors,
-            extractors,
-            parameters.NativeLibraryExtractor,
-            parameters.JavaPathResolver,
-            parameters.RulesEvaluator);
         return parameters;
     }
 
@@ -51,75 +52,51 @@ public class MinecraftLauncherParameters
 
     }
 
-    private sealed record ExtractorDefaults(
-        FileExtractorCollection Files,
-        DefaultFileExtractors Extractors,
-        INativeLibraryExtractor Natives,
-        IJavaPathResolver Resolver,
-        IRulesEvaluator Rules);
-
-    private ExtractorDefaults? _defaults;
-
-    internal FileExtractorCollection? ResolveFileExtractors()
-    {
-        if (_defaults == null || FileExtractors != _defaults.Files)
-            return FileExtractors;
-
-        if (JavaPathResolver == null || RulesEvaluator == null)
-            return FileExtractors;
-
-        var resolverChanged = JavaPathResolver != _defaults.Resolver;
-        var rulesChanged = RulesEvaluator != _defaults.Rules;
-        if (!resolverChanged && !rulesChanged)
-            return FileExtractors;
-
-        // Keep edits to the default collection and leave earlier launchers unchanged.
-        var files = new FileExtractorCollection();
-        foreach (var extractor in FileExtractors)
-        {
-            if (resolverChanged && _defaults.Extractors.Java is { } java && extractor == java)
-            {
-                files.Add(new JavaFileExtractor(HttpClient, JavaPathResolver)
-                {
-                    JavaManifestServer = java.JavaManifestServer
-                });
-            }
-            else if (rulesChanged && _defaults.Extractors.Library is { } library && extractor == library)
-            {
-                files.Add(new LibraryFileExtractor(JsonVersionParserOptions.ClientSide, RulesEvaluator)
-                {
-                    LibraryServer = library.LibraryServer
-                });
-            }
-            else
-                files.Add(extractor);
-        }
-        return files;
-    }
-
-    internal INativeLibraryExtractor? ResolveNativeLibraryExtractor()
-    {
-        if (_defaults == null || NativeLibraryExtractor != _defaults.Natives)
-            return NativeLibraryExtractor;
-
-        if (RulesEvaluator != null && RulesEvaluator != _defaults.Rules)
-            return new NativeLibraryExtractor(RulesEvaluator);
-
-        return NativeLibraryExtractor;
-    }
-
     private HttpClient? _httpClient;
+    /// <summary>
+    /// Gets or sets the HTTP client.
+    /// </summary>
+    /// <remarks>
+    /// Pass the client to <see cref="CreateDefault(MinecraftPath, HttpClient)"/> to configure
+    /// all default components. Replacing this property later leaves the default
+    /// <see cref="VersionLoader"/>, <see cref="GameInstaller"/>, <see cref="AssetFileExtractor"/>,
+    /// and <see cref="JavaFileExtractor"/> using the original client.
+    /// </remarks>
     public HttpClient HttpClient
     {
         get => _httpClient ??= HttpUtil.SharedHttpClient.Value;
         set => _httpClient = value;
     }
 
+    /// <summary>
+    /// Gets or sets the Minecraft file and directory paths.
+    /// </summary>
+    /// <remarks>
+    /// Pass the path to <see cref="CreateDefault(MinecraftPath)"/> to configure the default
+    /// <see cref="VersionLoader"/> and <see cref="JavaPathResolver"/>. Both continue to use
+    /// the original path if you replace this property later.
+    /// </remarks>
     public MinecraftPath? MinecraftPath { get; set; }
     public IVersionLoader? VersionLoader { get; set; }
+    /// <summary>
+    /// Gets or sets the resolver for Java installation and executable paths.
+    /// </summary>
+    /// <remarks>
+    /// The default <see cref="JavaFileExtractor"/> keeps its original resolver.
+    /// If you replace this property, also replace the Java extractor in <see cref="FileExtractors"/>
+    /// with one that uses the same resolver so the launcher can find the Java binary it installs.
+    /// </remarks>
     public IJavaPathResolver? JavaPathResolver { get; set; }
     public FileExtractorCollection? FileExtractors { get; set; }
     public IGameInstaller? GameInstaller { get; set; }
     public INativeLibraryExtractor? NativeLibraryExtractor { get; set; }
+    /// <summary>
+    /// Gets or sets the evaluator for operating system and feature rules.
+    /// </summary>
+    /// <remarks>
+    /// The default <see cref="LibraryFileExtractor"/> and <see cref="NativeLibraryExtractor"/>
+    /// keep their original evaluator. If you replace this property, also replace both extractors
+    /// with ones that use the same evaluator to apply rules consistently during installation and launch.
+    /// </remarks>
     public IRulesEvaluator? RulesEvaluator { get; set; }
 }
