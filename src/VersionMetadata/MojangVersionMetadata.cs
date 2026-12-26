@@ -9,6 +9,7 @@ public class MojangVersionMetadata : JsonVersionMetadata
     public MojangVersionMetadata(JsonVersionMetadataModel model, HttpClient httpClient) : base(model)
     {
         _httpClient = httpClient;
+        ManifestSha1 = model.Sha1;
         IsSaved = false;
 
         if (string.IsNullOrEmpty(model.Url))
