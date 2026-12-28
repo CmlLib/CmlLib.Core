@@ -45,10 +45,17 @@ public class CommandLineBuilder
     {
         _arguments.Add(arg);
 
+        if (arg.Key == "" && arg.Value != null)
+        {
+            _sb.Append(KeyValueArgument.Escape(arg.Value));
+            _sb.Append(" ");
+            return;
+        }
+
         var argStr = arg.ToString();
         if (!string.IsNullOrEmpty(argStr))
         {
-            _sb.Append(arg.ToString());
+            _sb.Append(argStr);
             _sb.Append(" ");
         }
     }
