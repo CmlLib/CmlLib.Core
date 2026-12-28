@@ -60,12 +60,12 @@ public partial class MLaunchOption
     {
         var features = baseContext.Features
             .Concat(Features)
-            .Concat(addFeatures());
+            .Concat(getInferredFeatures());
 
         return baseContext with { Features = new HashSet<string>(features) };
     }
 
-    private IEnumerable<string> addFeatures()
+    private IEnumerable<string> getInferredFeatures()
     {
         if (IsDemo)
         {

@@ -191,20 +191,22 @@ public class MinecraftLauncher
         launchOption.Path ??= MinecraftPath;
         launchOption.StartVersion ??= version;
         launchOption.NativesDirectory ??= createNativePath(version, context);
-        launchOption.JavaPath ??= GetJavaPath(version) ?? GetDefaultJavaPath();
+        launchOption.JavaPath ??= resolveJavaPath(version, context)
+            ?? JavaPathResolver.GetDefaultJavaBinaryPath(context);
 
         var processBuilder = new MinecraftProcessBuilder(RulesEvaluator, context, launchOption);
         return processBuilder.CreateProcess();
     }
 
-    public string? GetJavaPath(IVersion version)
+    public string? GetJavaPath(IVersion version) =>
+        resolveJavaPath(version, RulesContext);
+
+    private string? resolveJavaPath(IVersion version, RulesEvaluatorContext context)
     {
         var javaVersion = version.GetInheritedProperty(v => v.JavaVersion);
         if (javaVersion == null)
             return null;
-        return JavaPathResolver.GetJavaBinaryPath(
-            javaVersion,
-            RulesContext);
+        return JavaPathResolver.GetJavaBinaryPath(javaVersion, context);
     }
 
     public string? GetDefaultJavaPath()
