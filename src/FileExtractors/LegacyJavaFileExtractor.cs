@@ -53,7 +53,7 @@ public class LegacyJavaFileExtractor : IFileExtractor
             Url = javaUrl,
             UpdateTask = 
             [
-                new LegacyJavaExtractionTask(javaBinaryDir) { TemporaryArchivePath = archivePath },
+                new LegacyJavaExtractionTask(javaBinaryDir, archivePath),
                 new ChmodTask(NativeMethods.Chmod755, javaBinaryPath)
             ]
         };

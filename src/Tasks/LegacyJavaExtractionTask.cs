@@ -5,14 +5,19 @@ namespace CmlLib.Core.Tasks;
 
 public class LegacyJavaExtractionTask : IUpdateTask
 {
-    public LegacyJavaExtractionTask(string extractTo)
+    private readonly string? _temporaryArchivePath;
+
+    public LegacyJavaExtractionTask(string extractTo) : this(extractTo, null)
+    {
+    }
+
+    public LegacyJavaExtractionTask(string extractTo, string? temporaryArchivePath)
     {
         ExtractTo = extractTo;
+        _temporaryArchivePath = temporaryArchivePath;
     }
 
     public string ExtractTo { get; }
-
-    public string? TemporaryArchivePath { get; init; }
 
     public ValueTask Execute(GameFile file, CancellationToken cancellationToken)
     {
@@ -35,7 +40,7 @@ public class LegacyJavaExtractionTask : IUpdateTask
         }
         finally
         {
-            if (file.Path == TemporaryArchivePath)
+            if (file.Path == _temporaryArchivePath)
                 File.Delete(file.Path);
         }
 
