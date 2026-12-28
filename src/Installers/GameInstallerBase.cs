@@ -1,5 +1,6 @@
 ﻿using CmlLib.Core.Internals;
 using CmlLib.Core.Files;
+using CmlLib.Core.Utils;
 using System.Diagnostics;
 
 namespace CmlLib.Core.Installers;
@@ -70,7 +71,7 @@ public abstract class GameInstallerBase : IGameInstaller
 
         if (CheckFileChecksum && !string.IsNullOrEmpty(file.Hash))
         {
-            var realHash = IOUtil.ComputeFileSHA1(file.Path);
+            var realHash = HashUtil.ComputeFileSHA1(file.Path);
             if (realHash != file.Hash)
                 return true;
         }

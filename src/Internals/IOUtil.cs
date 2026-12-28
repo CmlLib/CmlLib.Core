@@ -1,5 +1,4 @@
-﻿using System.Security.Cryptography;
-using System.Text;
+﻿using CmlLib.Core.Utils;
 
 namespace CmlLib.Core.Internals;
 
@@ -29,29 +28,7 @@ internal static class IOUtil
         if (!File.Exists(path))
             return false;
         
-        var fileHash = IOUtil.ComputeFileSHA1(path);
+        var fileHash = HashUtil.ComputeFileSHA1(path);
         return fileHash == compareHash;
-    }
-
-    public static string ComputeSHA256Hex(string value)
-    {
-        using var sha256 = SHA256.Create();
-        var hash = sha256.ComputeHash(Encoding.UTF8.GetBytes(value));
-        return BitConverter.ToString(hash).Replace("-", "");
-    }
-
-    public static string ComputeFileSHA1(string path)
-    {
-#pragma warning disable CS0618
-#pragma warning disable SYSLIB0021
-
-        using var file = File.OpenRead(path);
-        using var hasher = new System.Security.Cryptography.SHA1CryptoServiceProvider();
-
-        var binaryHash = hasher.ComputeHash(file);
-        return BitConverter.ToString(binaryHash).Replace("-", "").ToLowerInvariant();
-
-#pragma warning restore SYSLIB0021
-#pragma warning restore CS0618
     }
 }
