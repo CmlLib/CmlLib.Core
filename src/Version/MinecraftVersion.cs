@@ -9,16 +9,11 @@ public class MinecraftVersion : IVersion
     public MinecraftVersion(string id)
     {
         Id = id;
+        MainJarId = id;
     }
 
     public string Id { get; }
-    internal string? MainJarIdOverride { get; private set; }
-    public string MainJarId
-    {
-        get => this.ResolveMainJarId();
-        set => MainJarIdOverride = value;
-    }
-
+    public string MainJarId { get; set; }
     public string? InheritsFrom { get; set; }
     public IVersion? ParentVersion { get; set; }
     public AssetMetadata? AssetIndex { get; set; }

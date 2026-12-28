@@ -22,7 +22,7 @@ public class JsonVersion : IVersion, IDisposable
     }
 
     public string Id { get; }
-    public string MainJarId => this.ResolveMainJarId();
+    public string MainJarId => getJarId();
 
     public string? InheritsFrom => _model.InheritsFrom;
 
@@ -70,6 +70,15 @@ public class JsonVersion : IVersion, IDisposable
             return _jvmArgsForBase ??= getJvmArguments(true);
         else
             return _jvmArgs ?? getJvmArguments(false);
+    }
+
+    private string getJarId()
+    {
+        var jar = this.GetInheritedProperty(v => v.Jar);
+        if (string.IsNullOrEmpty(jar))
+            return Id;
+        else
+            return jar;
     }
 
     private AssetMetadata? getAssetIndex()

@@ -102,24 +102,14 @@ public class MinecraftLauncher
         return await ExtractFiles(version, cancellationToken);
     }
 
-    public ValueTask<IEnumerable<GameFile>> ExtractFiles(
+    public async ValueTask<IEnumerable<GameFile>> ExtractFiles(
         IVersion version,
-        CancellationToken cancellationToken = default) =>
-        ExtractFiles(version, RulesContext, cancellationToken);
-
-    private async ValueTask<IEnumerable<GameFile>> ExtractFiles(
-        IVersion version,
-        RulesEvaluatorContext context,
-        CancellationToken cancellationToken,
-        bool isParent = false)
+        CancellationToken cancellationToken = default)
     {
         var allFiles = Enumerable.Empty<GameFile>();
         foreach (var extractor in FileExtractors)
         {
-            if (isParent && extractor is JavaFileExtractor or ClientFileExtractor)
-                continue;
-
-            var files = await extractor.Extract(MinecraftPath, version, context, cancellationToken);
+            var files = await extractor.Extract(MinecraftPath, version, RulesContext, cancellationToken);
             allFiles = allFiles.Concat(files);
         }
         return allFiles;
@@ -154,7 +144,7 @@ public class MinecraftLauncher
         var files = Enumerable.Empty<GameFile>();
         foreach (var v in version.EnumerateToParent())
         {
-            var f = await ExtractFiles(v, RulesContext, cancellationToken, isParent: v != version);
+            var f = await ExtractFiles(v, cancellationToken);
             files = files.Concat(f);
         }
 
