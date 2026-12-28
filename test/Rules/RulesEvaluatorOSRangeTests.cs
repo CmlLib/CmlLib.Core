@@ -47,10 +47,11 @@ public class RulesEvaluatorOSRangeTests
     [InlineData("10.0.100", "10.0.9", "10.0.100", false)]
     [InlineData("11.0", "10.0", "12.0", false)]
     [InlineData("", "10.0", "12.0", false)]
+    [InlineData("", null, null, true)]
     [InlineData("10.0", "invalid", "12.0", false)]
     [InlineData("10.0", "9.0", "invalid", false)]
     public void Range_and_version_pattern_must_both_match(
-        string version, string min, string max, bool expected)
+        string version, string? min, string? max, bool expected)
     {
         var rule = new LauncherRule
         {
