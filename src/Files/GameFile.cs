@@ -9,7 +9,6 @@ public record GameFile
 
     public string Name { get; }
     public string? Path { get; init; }
-    internal string? TemporaryArchivePath { get; init; }
     public string? Hash { get; init; }
     public string? Url { get; init; }
     public long Size { get; init; }

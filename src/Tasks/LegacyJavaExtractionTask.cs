@@ -12,6 +12,8 @@ public class LegacyJavaExtractionTask : IUpdateTask
 
     public string ExtractTo { get; }
 
+    internal string? TemporaryArchivePath { get; init; }
+
     public ValueTask Execute(GameFile file, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(file.Path))
@@ -33,7 +35,7 @@ public class LegacyJavaExtractionTask : IUpdateTask
         }
         finally
         {
-            if (file.Path == file.TemporaryArchivePath)
+            if (file.Path == TemporaryArchivePath)
                 File.Delete(file.Path);
         }
 
