@@ -87,6 +87,14 @@ public class QuiltInstaller
         return await installInternal(gameVersion, loader.Version, installTo, versionName);
     }
 
+    public async Task<string> Install(string gameVersion, string loaderVersion, MinecraftPath installTo)
+    {
+        var versionName = GetVersionName(gameVersion, loaderVersion);
+        return await installInternal(gameVersion, loaderVersion, installTo, versionName);
+    }
+
+    #region Obsolete
+
     [Obsolete("Custom names can cause profiles to share a native directory. Use Install without versionName.")]
     public async Task<string> Install(string gameVersion, MinecraftPath installTo, string versionName)
     {
@@ -97,17 +105,13 @@ public class QuiltInstaller
         return await installInternal(gameVersion, loader.Version, installTo, versionName);
     }
 
-    public async Task<string> Install(string gameVersion, string loaderVersion, MinecraftPath installTo)
-    {
-        var versionName = GetVersionName(gameVersion, loaderVersion);
-        return await installInternal(gameVersion, loaderVersion, installTo, versionName);
-    }
-
     [Obsolete("Custom names can cause profiles to share a native directory. Use Install without versionName.")]
     public Task<string> Install(string gameVersion, string loaderVersion, MinecraftPath installTo, string versionName)
     {
         return installInternal(gameVersion, loaderVersion, installTo, versionName);
     }
+
+    #endregion
 
     private async Task<string> installInternal(string gameVersion, string loaderVersion, MinecraftPath installTo, string versionName)
     {

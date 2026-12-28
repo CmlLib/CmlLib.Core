@@ -7,7 +7,8 @@ parsing and reserializing every profile, including default installations.
 
 Both installers now copy the original response unchanged. The public
 three- and four-argument overloads accepting `versionName` remain callable
-for compatibility and emit CS0618. Use the corresponding overload without
+for compatibility and emit CS0618. Each installer groups these overloads
+in `#region Obsolete`. Use the corresponding overload without
 `versionName`. Default installations call a private method directly.
 
 This deprecation leaves existing aliases and their shared native paths intact.
