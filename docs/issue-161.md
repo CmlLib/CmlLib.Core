@@ -31,3 +31,12 @@ The tests parse the built string and verify the following flag stays separate.
 After importing all eight path cases from #183, all 42 command parser tests
 and eight tests in `LegacyGameArgumentsTests` and `JsonArgumentParserTests`
 passed on Linux with .NET 10. No Windows process was launched.
+
+## Process argument boundaries (#160)
+
+PR #193 supersedes #189. The existing serializer already applies the same
+backslash rules, so only `ProcessArgumentTests.cs` was imported from
+`18bb1fab68abc11fd235fd4fd1a27432d2e7c4b4`. All 47 command parser tests
+passed on Linux with .NET 10. The five imported cases verified both the
+command text and the arguments received by `/usr/bin/printf`, including
+the flag and value after each path or literal quote.
