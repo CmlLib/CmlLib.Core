@@ -141,7 +141,7 @@ internal static class AotJsonScenarios
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    private sealed class JsonHandler(Func<HttpRequestMessage, string> response) : HttpMessageHandler
+    internal sealed class JsonHandler(Func<HttpRequestMessage, string> response) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

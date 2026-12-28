@@ -7,5 +7,5 @@ MainJarId and client handling retain their original behavior, so duplicate
 client JARs are still possible.
 
 Two offline InheritedProfileTests passed on .NET 10 with Windows x64 rules.
-They check inherited paths using the installers' comparer and an explicit
+They offer only the expected runtime to check inheritance and an explicit
 child runtime. No live installation was run.
