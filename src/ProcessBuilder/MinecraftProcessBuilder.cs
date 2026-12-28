@@ -31,7 +31,7 @@ public class MinecraftProcessBuilder
     private readonly MLaunchOption launchOption;
     
     public Process CreateProcess() =>
-        CreateProcess(CreateRulesContext(baseRulesContext, launchOption));
+        CreateProcess(launchOption.CreateRulesContext(baseRulesContext));
 
     internal Process CreateProcess(RulesEvaluatorContext context)
     {
@@ -44,19 +44,8 @@ public class MinecraftProcessBuilder
         return mc;
     }
 
-    internal static RulesEvaluatorContext CreateRulesContext(
-        RulesEvaluatorContext baseRulesContext,
-        MLaunchOption launchOption)
-    {
-        var features = baseRulesContext.Features
-            .Concat(launchOption.Features)
-            .Concat(addFeatures(launchOption));
-
-        return baseRulesContext with { Features = new HashSet<string>(features) };
-    }
-
     public string BuildArguments() =>
-        buildArguments(CreateRulesContext(baseRulesContext, launchOption));
+        buildArguments(launchOption.CreateRulesContext(baseRulesContext));
 
     private string buildArguments(RulesEvaluatorContext context)
     {
@@ -66,40 +55,6 @@ public class MinecraftProcessBuilder
         addJvmArguments(builder);
         addGameArguments(builder);
         return builder.Build();
-    }
-
-    private static IEnumerable<string> addFeatures(MLaunchOption launchOption)
-    {
-        if (launchOption.IsDemo)
-        {
-            yield return "is_demo_user";
-        }
-
-        if (launchOption.ScreenWidth > 0 && 
-            launchOption.ScreenHeight > 0)
-        {
-            yield return "has_custom_resolution";
-        }
-
-        if (!string.IsNullOrEmpty(launchOption.QuickPlayPath))
-        {
-            yield return "has_quick_plays_support";
-        }
-
-        if (!string.IsNullOrEmpty(launchOption.QuickPlaySingleplayer))
-        {
-            yield return "is_quick_play_singleplayer";
-        }
-
-        if (!string.IsNullOrEmpty(launchOption.ServerIp))
-        {
-            yield return "is_quick_play_multiplayer";
-        }
-
-        if (!string.IsNullOrEmpty(launchOption.QuickPlayRealms))
-        {
-            yield return "is_quick_play_realms";
-        }
     }
 
     private Dictionary<string, string?> buildArgumentDictionary(RulesEvaluatorContext context)

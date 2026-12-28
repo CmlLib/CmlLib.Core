@@ -181,7 +181,7 @@ public class MinecraftLauncher
     public Process BuildProcess(
         IVersion version,
         MLaunchOption launchOption) =>
-        BuildProcess(version, launchOption, MinecraftProcessBuilder.CreateRulesContext(RulesContext, launchOption));
+        BuildProcess(version, launchOption, launchOption.CreateRulesContext(RulesContext));
 
     private Process BuildProcess(
         IVersion version,
@@ -232,7 +232,7 @@ public class MinecraftLauncher
         CancellationToken cancellationToken = default)
     {
         var version = await GetVersionAsync(versionName, cancellationToken);
-        var context = MinecraftProcessBuilder.CreateRulesContext(RulesContext, launchOption);
+        var context = launchOption.CreateRulesContext(RulesContext);
         await InstallAsync(version, fileProgress, byteProgress, context, cancellationToken);
         return BuildProcess(version, launchOption, context);
     }
