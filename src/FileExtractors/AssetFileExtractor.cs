@@ -42,37 +42,37 @@ public class AssetFileExtractor : IFileExtractor
             string.IsNullOrEmpty(assets?.Id))
             return null;
 
-        if (string.IsNullOrEmpty(assets.Sha1) && string.IsNullOrEmpty(assets.Url))
-        {
-            var indexFilePath = path.GetIndexFilePath(assets.Id);
-            if (!File.Exists(indexFilePath))
-                return null;
-
-            using var local = File.OpenRead(indexFilePath);
-            try
-            {
-                var json = await JsonDocument.ParseAsync(local);
-                return new JsonAssetIndex(assets.Id, json);
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
-        }
-
         using var assetIndexStream = await createAssetIndexStream(path, assets);
         if (assetIndexStream == null)
             return null;
 
-        var assetIndexJson = await JsonDocument.ParseAsync(assetIndexStream);
-        return new JsonAssetIndex(assets.Id, assetIndexJson);
+        try
+        {
+            var assetIndexJson = await JsonDocument.ParseAsync(assetIndexStream);
+            return new JsonAssetIndex(assets.Id, assetIndexJson);
+        }
+        catch (JsonException) when (isIdOnly(assets))
+        {
+            return null;
+        }
     }
+
+    private static bool isIdOnly(MFileMetadata assets) =>
+        string.IsNullOrEmpty(assets.Sha1) && string.IsNullOrEmpty(assets.Url);
 
     private async ValueTask<Stream?> createAssetIndexStream(MinecraftPath path, MFileMetadata assets)
     {
         Debug.Assert(!string.IsNullOrEmpty(assets.Id));
 
         var indexFilePath = path.GetIndexFilePath(assets.Id);
+        if (isIdOnly(assets))
+        {
+            if (!File.Exists(indexFilePath))
+                return null;
+
+            return File.OpenRead(indexFilePath);
+        }
+
         if (IOUtil.CheckFileValidation(indexFilePath, assets.Sha1))
         {
             return File.Open(indexFilePath, FileMode.Open);
