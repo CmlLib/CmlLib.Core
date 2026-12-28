@@ -53,6 +53,7 @@ public class AssetFileExtractor : IFileExtractor
         }
         catch (JsonException) when (isIdOnly(assets))
         {
+            // Skip invalid cached JSON so installation can continue with any parent version.
             return null;
         }
     }
@@ -65,6 +66,7 @@ public class AssetFileExtractor : IFileExtractor
         Debug.Assert(!string.IsNullOrEmpty(assets.Id));
 
         var indexFilePath = path.GetIndexFilePath(assets.Id);
+        // ID-only profiles have no digest to verify the cache and no URL to refresh it.
         if (isIdOnly(assets))
         {
             if (!File.Exists(indexFilePath))
