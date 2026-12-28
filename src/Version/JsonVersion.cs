@@ -48,6 +48,19 @@ public class JsonVersion : IVersion, IDisposable
 
     public string? MinecraftArguments => _model.MinecraftArguments;
 
+    private bool _missingModernGameArguments;
+    internal bool UsesLegacyGameArguments
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(MinecraftArguments))
+                return false;
+
+            GetGameArguments(false);
+            return _missingModernGameArguments;
+        }
+    }
+
     public DateTimeOffset ReleaseTime => _model.ReleaseTime;
 
     public string? Type => _model.Type;
@@ -174,7 +187,8 @@ public class JsonVersion : IVersion, IDisposable
         }
         catch (KeyNotFoundException)
         {
-            var args = GetProperty("minecraftArguments");
+            var args = MinecraftArguments;
+            _missingModernGameArguments = true;
             if (string.IsNullOrEmpty(args))
             {
                 _gameArgs = Array.Empty<MArgument>();
