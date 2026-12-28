@@ -12,7 +12,7 @@ public class LegacyJavaExtractionTask : IUpdateTask
 
     public string ExtractTo { get; }
 
-    internal string? TemporaryArchivePath { get; init; }
+    public string? TemporaryArchivePath { get; init; }
 
     public ValueTask Execute(GameFile file, CancellationToken cancellationToken)
     {
