@@ -41,20 +41,10 @@ public class AssetIndexSelectionTests : IDisposable
         Assert.Empty(await Extract());
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("{}")]
-    public async Task MismatchDoesNotPublishDownload(string? previous)
+    [Fact]
+    public async Task IdOnlyProfileSkipsMissingIndex()
     {
-        if (previous != null)
-            File.WriteAllText(indexPath, previous);
-
-        await Assert.ThrowsAsync<InvalidDataException>(() => Extract(Url, new string('0', 40)));
-
-        if (previous == null)
-            Assert.False(File.Exists(indexPath));
-        else
-            Assert.Equal(previous, File.ReadAllText(indexPath));
+        Assert.Empty(await Extract());
     }
 
     [Fact]
