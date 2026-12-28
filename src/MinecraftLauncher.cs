@@ -194,7 +194,7 @@ public class MinecraftLauncher
         launchOption.JavaPath ??= GetJavaPath(version) ?? GetDefaultJavaPath();
 
         var processBuilder = new MinecraftProcessBuilder(RulesEvaluator, context, launchOption);
-        return processBuilder.CreateProcess(context);
+        return processBuilder.CreateProcess();
     }
 
     public string? GetJavaPath(IVersion version)

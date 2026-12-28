@@ -21,37 +21,31 @@ public class MinecraftProcessBuilder
         version = option.StartVersion;
         minecraftPath = option.Path;
         rulesEvaluator = evaluator;
-        baseRulesContext = context;
+        rulesContext = context;
     }
 
     private readonly IVersion version;
     private readonly IRulesEvaluator rulesEvaluator;
-    private readonly RulesEvaluatorContext baseRulesContext;
+    private readonly RulesEvaluatorContext rulesContext;
     private readonly MinecraftPath minecraftPath;
     private readonly MLaunchOption launchOption;
     
-    public Process CreateProcess() =>
-        CreateProcess(launchOption.CreateRulesContext(baseRulesContext));
-
-    public Process CreateProcess(RulesEvaluatorContext context)
+    public Process CreateProcess()
     {
         Debug.Assert(!string.IsNullOrEmpty(launchOption.JavaPath));
 
         var mc = new Process();
         mc.StartInfo.FileName = launchOption.JavaPath;
-        mc.StartInfo.Arguments = buildArguments(context);
+        mc.StartInfo.Arguments = BuildArguments();
         mc.StartInfo.WorkingDirectory = minecraftPath.BasePath;
         return mc;
     }
 
-    public string BuildArguments() =>
-        buildArguments(launchOption.CreateRulesContext(baseRulesContext));
-
-    private string buildArguments(RulesEvaluatorContext context)
+    public string BuildArguments()
     {
-        var argDict = buildArgumentDictionary(context);
+        var argDict = buildArgumentDictionary(rulesContext);
 
-        var builder = new MinecraftArgumentBuilder(rulesEvaluator, context, argDict);
+        var builder = new MinecraftArgumentBuilder(rulesEvaluator, rulesContext, argDict);
         addJvmArguments(builder);
         addGameArguments(builder);
         return builder.Build();
