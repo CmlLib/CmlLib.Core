@@ -52,12 +52,6 @@ public class AssetFileExtractor : IFileExtractor
             try
             {
                 var json = await JsonDocument.ParseAsync(local);
-                if (!hasAssetObjects(json.RootElement))
-                {
-                    json.Dispose();
-                    return null;
-                }
-
                 return new JsonAssetIndex(assets.Id, json);
             }
             catch (JsonException)
@@ -94,11 +88,6 @@ public class AssetFileExtractor : IFileExtractor
             return new PipedStream(httpStream, fileStream, writeToEndOnClose: true);
         }
     }
-
-    private static bool hasAssetObjects(JsonElement root) =>
-        root.ValueKind == JsonValueKind.Object &&
-        root.TryGetProperty("objects", out var objects) &&
-        objects.ValueKind == JsonValueKind.Object;
 
     public static class Extractor
     {
