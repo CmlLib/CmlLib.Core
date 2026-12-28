@@ -25,20 +25,24 @@ internal static class SharpZipWrapper
             if (e.IsFile)
             {
                 IOUtil.CreateParentDirectory(fullPath);
-                var fileName = Path.GetFileName(fullPath);
-
+                var output = File.Create(fullPath);
                 try
                 {
-                    using var output = File.Create(fullPath);
-                    s.CopyTo(output);
+                    using (output)
+                        s.CopyTo(output);
                 }
-                catch (IOException)
+                catch
                 {
-                    // just skip
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    // just skip 
+                    try
+                    {
+                        File.Delete(fullPath);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // Preserve the original extraction failure if cleanup also fails.
+                    }
+
+                    throw;
                 }
             }
             else
