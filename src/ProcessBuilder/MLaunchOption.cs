@@ -56,6 +56,49 @@ public partial class MLaunchOption
     public IEnumerable<MArgument> ExtraJvmArguments { get; set; } = DefaultExtraJvmArguments;
     public IEnumerable<MArgument> ExtraGameArguments { get; set; } = Enumerable.Empty<MArgument>();
 
+    public RulesEvaluatorContext CreateRulesContext(RulesEvaluatorContext baseContext)
+    {
+        var features = baseContext.Features
+            .Concat(Features)
+            .Concat(getInferredFeatures());
+
+        return baseContext with { Features = new HashSet<string>(features) };
+    }
+
+    private IEnumerable<string> getInferredFeatures()
+    {
+        if (IsDemo)
+        {
+            yield return "is_demo_user";
+        }
+
+        if (ScreenWidth > 0 &&
+            ScreenHeight > 0)
+        {
+            yield return "has_custom_resolution";
+        }
+
+        if (!string.IsNullOrEmpty(QuickPlayPath))
+        {
+            yield return "has_quick_plays_support";
+        }
+
+        if (!string.IsNullOrEmpty(QuickPlaySingleplayer))
+        {
+            yield return "is_quick_play_singleplayer";
+        }
+
+        if (!string.IsNullOrEmpty(ServerIp))
+        {
+            yield return "is_quick_play_multiplayer";
+        }
+
+        if (!string.IsNullOrEmpty(QuickPlayRealms))
+        {
+            yield return "is_quick_play_realms";
+        }
+    }
+
     internal void CheckValid()
     {
         if (string.IsNullOrEmpty(JavaPath))

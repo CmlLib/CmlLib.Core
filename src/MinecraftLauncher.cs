@@ -108,14 +108,20 @@ public class MinecraftLauncher
         return await ExtractFiles(version, cancellationToken);
     }
 
-    public async ValueTask<IEnumerable<GameFile>> ExtractFiles(
+    public ValueTask<IEnumerable<GameFile>> ExtractFiles(
         IVersion version,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ExtractFiles(version, RulesContext, cancellationToken);
+
+    private async ValueTask<IEnumerable<GameFile>> ExtractFiles(
+        IVersion version,
+        RulesEvaluatorContext context,
+        CancellationToken cancellationToken)
     {
         var allFiles = Enumerable.Empty<GameFile>();
         foreach (var extractor in FileExtractors)
         {
-            var files = await extractor.Extract(MinecraftPath, version, RulesContext, cancellationToken);
+            var files = await extractor.Extract(MinecraftPath, version, context, cancellationToken);
             allFiles = allFiles.Concat(files);
         }
         return allFiles;
@@ -141,16 +147,24 @@ public class MinecraftLauncher
         CancellationToken cancellationToken = default) =>
         InstallAsync(version, null, null, cancellationToken);
 
-    public async ValueTask InstallAsync(
+    public ValueTask InstallAsync(
         IVersion version,
         IProgress<InstallerProgressChangedEventArgs>? fileProgress,
         IProgress<ByteProgress>? byteProgress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        InstallAsync(version, fileProgress, byteProgress, RulesContext, cancellationToken);
+
+    private async ValueTask InstallAsync(
+        IVersion version,
+        IProgress<InstallerProgressChangedEventArgs>? fileProgress,
+        IProgress<ByteProgress>? byteProgress,
+        RulesEvaluatorContext context,
+        CancellationToken cancellationToken)
     {
         var files = Enumerable.Empty<GameFile>();
         foreach (var v in version.EnumerateToParent())
         {
-            var f = await ExtractFiles(v, cancellationToken);
+            var f = await ExtractFiles(v, context, cancellationToken);
             files = files.Concat(f);
         }
 
@@ -172,26 +186,33 @@ public class MinecraftLauncher
 
     public Process BuildProcess(
         IVersion version,
-        MLaunchOption launchOption)
+        MLaunchOption launchOption) =>
+        BuildProcess(version, launchOption, launchOption.CreateRulesContext(RulesContext));
+
+    private Process BuildProcess(
+        IVersion version,
+        MLaunchOption launchOption,
+        RulesEvaluatorContext context)
     {
         launchOption.Path ??= MinecraftPath;
         launchOption.StartVersion ??= version;
-        launchOption.NativesDirectory ??= createNativePath(version);
-        launchOption.JavaPath ??= GetJavaPath(version) ?? GetDefaultJavaPath();
+        launchOption.NativesDirectory ??= createNativePath(version, context);
+        launchOption.JavaPath ??= resolveJavaPath(version, context)
+            ?? JavaPathResolver.GetDefaultJavaBinaryPath(context);
 
-        var processBuilder = new MinecraftProcessBuilder(RulesEvaluator, RulesContext, launchOption);
-        var process = processBuilder.CreateProcess();
-        return process;
+        var processBuilder = new MinecraftProcessBuilder(RulesEvaluator, context, launchOption);
+        return processBuilder.CreateProcess();
     }
 
-    public string? GetJavaPath(IVersion version)
+    public string? GetJavaPath(IVersion version) =>
+        resolveJavaPath(version, RulesContext);
+
+    private string? resolveJavaPath(IVersion version, RulesEvaluatorContext context)
     {
         var javaVersion = version.GetInheritedProperty(v => v.JavaVersion);
         if (javaVersion == null)
             return null;
-        return JavaPathResolver.GetJavaBinaryPath(
-            javaVersion,
-            RulesContext);
+        return JavaPathResolver.GetJavaBinaryPath(javaVersion, context);
     }
 
     public string? GetDefaultJavaPath()
@@ -199,10 +220,10 @@ public class MinecraftLauncher
         return JavaPathResolver.GetDefaultJavaBinaryPath(RulesContext);
     }
 
-    private string createNativePath(IVersion version)
+    private string createNativePath(IVersion version, RulesEvaluatorContext context)
     {
         NativeLibraryExtractor.Clean(MinecraftPath, version);
-        return NativeLibraryExtractor.Extract(MinecraftPath, version, RulesContext);
+        return NativeLibraryExtractor.Extract(MinecraftPath, version, context);
     }
 
     public ValueTask<Process> InstallAndBuildProcessAsync(
@@ -219,8 +240,9 @@ public class MinecraftLauncher
         CancellationToken cancellationToken = default)
     {
         var version = await GetVersionAsync(versionName, cancellationToken);
-        await InstallAsync(version, fileProgress, byteProgress, cancellationToken);
-        return BuildProcess(version, launchOption);
+        var context = launchOption.CreateRulesContext(RulesContext);
+        await InstallAsync(version, fileProgress, byteProgress, context, cancellationToken);
+        return BuildProcess(version, launchOption, context);
     }
 
     // legacy api
