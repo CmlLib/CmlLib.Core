@@ -33,7 +33,12 @@ public class MinecraftProcessBuilder
     public Process CreateProcess() =>
         CreateProcess(launchOption.CreateRulesContext(baseRulesContext));
 
-    internal Process CreateProcess(RulesEvaluatorContext context)
+    /// <summary>
+    /// Uses the supplied context as-is, without applying launch features again.
+    /// Pass the context returned by <see cref="MLaunchOption.CreateRulesContext"/>
+    /// to reuse the feature selection made during installation.
+    /// </summary>
+    public Process CreateProcess(RulesEvaluatorContext context)
     {
         Debug.Assert(!string.IsNullOrEmpty(launchOption.JavaPath));
 

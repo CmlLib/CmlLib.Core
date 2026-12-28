@@ -56,7 +56,11 @@ public partial class MLaunchOption
     public IEnumerable<MArgument> ExtraJvmArguments { get; set; } = DefaultExtraJvmArguments;
     public IEnumerable<MArgument> ExtraGameArguments { get; set; } = Enumerable.Empty<MArgument>();
 
-    internal RulesEvaluatorContext CreateRulesContext(RulesEvaluatorContext baseContext)
+    /// <summary>
+    /// Combines the base features with explicit and inferred launch features
+    /// without modifying the base context.
+    /// </summary>
+    public RulesEvaluatorContext CreateRulesContext(RulesEvaluatorContext baseContext)
     {
         var features = baseContext.Features
             .Concat(Features)
