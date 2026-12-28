@@ -11,12 +11,12 @@ public class GameInstallerBaseTests
         using var client = new HttpClient();
         var token = TestContext.Current.CancellationToken;
         var installer = new TestInstaller(client) { ExcludeFiles = BrokenExclusions() };
+        installer.Resume.SetResult();
 
         await Assert.ThrowsAsync<FormatException>(() =>
             installer.Install([], null, null, token).AsTask());
 
         installer.ExcludeFiles = [];
-        installer.Resume.SetResult();
         await installer.Install([], null, null, token);
         Assert.False(installer.WasExcluded);
     }
@@ -28,28 +28,46 @@ public class GameInstallerBaseTests
     }
 
     [Fact]
-    public async Task OverlappingInstallCannotReplaceProgressHandlers()
+    public async Task ConcurrentInstallsReportProgressOnlyToTheAcceptedCaller()
     {
         using var client = new HttpClient();
         var token = TestContext.Current.CancellationToken;
         var installer = new TestInstaller(client);
-        var files = new Counter<InstallerProgressChangedEventArgs>();
-        var bytes = new Counter<ByteProgress>();
-        var otherFiles = new Counter<InstallerProgressChangedEventArgs>();
-        var otherBytes = new Counter<ByteProgress>();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var active = installer.Install([], files, bytes, token);
-        var overlapping = installer.Install([], otherFiles, otherBytes, token);
+        async Task<Attempt> StartInstall()
+        {
+            var files = new Counter<InstallerProgressChangedEventArgs>();
+            var bytes = new Counter<ByteProgress>();
+            await start.Task;
+            var install = installer.Install([], files, bytes, token);
+            return new Attempt(install.AsTask(), files, bytes);
+        }
+
+        var first = StartInstall();
+        var second = StartInstall();
+        start.SetResult();
+
+        // Keep the accepted install open until both calls have attempted entry.
+        var attempts = await Task.WhenAll(first, second);
         installer.Resume.SetResult();
 
-        await active;
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => overlapping.AsTask());
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Task.WhenAll(attempts.Select(attempt => attempt.Install)));
         Assert.Equal("Already installing", error.Message);
-        Assert.Equal(1, files.Count);
-        Assert.Equal(1, bytes.Count);
-        Assert.Equal(0, otherFiles.Count);
-        Assert.Equal(0, otherBytes.Count);
+
+        var accepted = Assert.Single(attempts, attempt => attempt.Install.IsCompletedSuccessfully);
+        var rejected = Assert.Single(attempts, attempt => attempt.Install.IsFaulted);
+        Assert.Equal(1, accepted.Files.Count);
+        Assert.Equal(1, accepted.Bytes.Count);
+        Assert.Equal(0, rejected.Files.Count);
+        Assert.Equal(0, rejected.Bytes.Count);
     }
+
+    private sealed record Attempt(
+        Task Install,
+        Counter<InstallerProgressChangedEventArgs> Files,
+        Counter<ByteProgress> Bytes);
 
     private sealed class Counter<T> : IProgress<T>
     {
