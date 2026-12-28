@@ -4,6 +4,6 @@ Store `jre-<hash>.lzma` in the system temporary directory using the SHA-256 hash
 
 Hash calculation moved from `IOUtil` to `HashUtil`. `ComputeSHA256Hex` hashes UTF-8 text and returns uppercase hex for the archive name. `ComputeFileSHA1` retains lowercase hex for existing file checks. `IOUtil` still handles file validation.
 
-The extraction task deletes its own download and temporary ZIP after success, cancellation or failure. Cleanup is opt-in through the two-argument constructor and applies only when the input path matches. Caller-supplied archives remain available for retry by default. An interrupted download can remain until the next download overwrites it. Concurrent installs into the same runtime directory are unsupported.
+The extraction task always removes its temporary ZIP after success, cancellation or failure. It deletes the input archive only when its path matches the temporary path passed to the two-argument constructor. If the caller substitutes another input, both files remain untouched. An interrupted download can remain until the next download overwrites it. Concurrent installs into the same runtime directory are unsupported.
 
-The focused tests cover path deduplication, distinct targets, cancellation, successful extraction, truncated headers and exclusive reopening for retry.
+The focused tests cover path deduplication, distinct targets, alternate input preservation, cancellation, successful extraction, truncated headers and exclusive reopening for retry. The mock manifest supplies only the URL used by the extractor. Separate hash tests verify that the shared hex conversion preserves both output formats.

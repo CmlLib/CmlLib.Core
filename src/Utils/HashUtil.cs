@@ -9,7 +9,7 @@ public static class HashUtil
     {
         using var sha256 = SHA256.Create();
         var hash = sha256.ComputeHash(Encoding.UTF8.GetBytes(value));
-        return BitConverter.ToString(hash).Replace("-", "");
+        return toUpperHex(hash);
     }
 
     public static string ComputeFileSHA1(string path)
@@ -17,6 +17,9 @@ public static class HashUtil
         using var file = File.OpenRead(path);
         using var sha1 = SHA1.Create();
         var hash = sha1.ComputeHash(file);
-        return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+        return toUpperHex(hash).ToLowerInvariant();
     }
+
+    private static string toUpperHex(byte[] hash) =>
+        BitConverter.ToString(hash).Replace("-", "");
 }

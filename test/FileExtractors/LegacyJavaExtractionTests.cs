@@ -42,6 +42,31 @@ public class LegacyJavaExtractionTests
     }
 
     [Fact]
+    public async Task AlternateInputPreservesBothArchives()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var plannedPath = Path.Combine(root.FullName, "planned.lzma");
+            var inputPath = Path.Combine(root.FullName, "input.lzma");
+            File.WriteAllBytes(plannedPath, Archive[..4]);
+            File.WriteAllBytes(inputPath, Archive);
+            var task = new LegacyJavaExtractionTask(root.FullName, plannedPath);
+            var file = new GameFile("input") { Path = inputPath };
+
+            await task.Execute(file, TestContext.Current.CancellationToken);
+
+            Assert.Equal("ok", File.ReadAllText(Path.Combine(root.FullName, "bin", "sample")));
+            Assert.Equal(Archive[..4], File.ReadAllBytes(plannedPath));
+            Assert.Equal(Archive, File.ReadAllBytes(inputPath));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task InstallationsCleanUpOnlyTheirOwnDownloads()
     {
         using var client = new HttpClient(new ManifestHandler());
@@ -94,11 +119,8 @@ public class LegacyJavaExtractionTests
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var os = LauncherOSRule.Current;
-            var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Archive));
-            var json = $$$$"""
-                { "{{{{os.Name}}}}": { "{{{{os.Arch}}}}": { "jre": {
-                    "url": "https://example.org/archive", "sha1": "{{{{hash}}}}"
-                } } } }
+            var json = $$"""
+                { "{{os.Name}}": { "{{os.Arch}}": { "jre": { "url": "https://example.org/archive" } } } }
                 """;
             return Task.FromResult(new HttpResponseMessage { Content = new StringContent(json) });
         }
