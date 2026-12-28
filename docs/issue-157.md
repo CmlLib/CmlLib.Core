@@ -1,6 +1,6 @@
 # Legacy Java archive lifetime (#157)
 
-Store `jre-<hash>.lzma` in the system temporary directory using the SHA-256 hash of the full target Java directory path. This avoids creating a runtime directory that Java discovery would treat as installed before extraction. The existing installer compares paths, so child and parent plans share one download while separate directories remain independent. This replaces the per-request GUID and removes legacy Java handling from the launcher, installer and game file model.
+Store `jre-<hash>.lzma` in the system temporary directory using the SHA-256 hash of the full target Java directory path. The extractor resolves the path and `IOUtil.ComputeSHA256Hex` converts its UTF-8 bytes to an uppercase hexadecimal digest. This avoids creating a runtime directory that Java discovery would treat as installed before extraction. The existing installer compares paths, so child and parent plans share one download while separate directories remain independent. This replaces the per-request GUID and removes legacy Java handling from the launcher, installer and game file model.
 
 The extraction task deletes its own download and temporary ZIP after success, cancellation or failure. Cleanup is opt-in through the two-argument constructor and applies only when the input path matches. Caller-supplied archives remain available for retry by default. An interrupted download can remain until the next download overwrites it. Concurrent installs into the same runtime directory are unsupported.
 

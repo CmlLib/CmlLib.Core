@@ -1,4 +1,7 @@
-﻿namespace CmlLib.Core.Internals;
+﻿using System.Security.Cryptography;
+using System.Text;
+
+namespace CmlLib.Core.Internals;
 
 internal static class IOUtil
 {
@@ -28,6 +31,13 @@ internal static class IOUtil
         
         var fileHash = IOUtil.ComputeFileSHA1(path);
         return fileHash == compareHash;
+    }
+
+    public static string ComputeSHA256Hex(string value)
+    {
+        using var sha256 = SHA256.Create();
+        var hash = sha256.ComputeHash(Encoding.UTF8.GetBytes(value));
+        return BitConverter.ToString(hash).Replace("-", "");
     }
 
     public static string ComputeFileSHA1(string path)
