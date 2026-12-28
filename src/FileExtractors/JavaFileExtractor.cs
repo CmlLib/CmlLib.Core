@@ -27,11 +27,9 @@ public class JavaFileExtractor : IFileExtractor
         RulesEvaluatorContext rulesContext,
         CancellationToken cancellationToken)
     {
-        JavaVersion javaVersion;
-        if (string.IsNullOrEmpty(version.JavaVersion?.Component))
+        var javaVersion = version.GetInheritedProperty(v => v.JavaVersion);
+        if (string.IsNullOrEmpty(javaVersion?.Component))
             javaVersion = MinecraftJavaPathResolver.JreLegacyVersion;
-        else
-            javaVersion = version.JavaVersion;
 
         var manifestResolver = new MinecraftJavaManifestResolver(_httpClient);
         manifestResolver.ManifestServer = JavaManifestServer;
