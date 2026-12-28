@@ -4,6 +4,8 @@ using CmlLib.Core.Rules;
 using CmlLib.Core.Tasks;
 using CmlLib.Core.Files;
 using CmlLib.Core.Version;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace CmlLib.Core.FileExtractors;
@@ -45,7 +47,13 @@ public class LegacyJavaFileExtractor : IFileExtractor
         var javaBinaryDir = _javaPathResolver.GetJavaDirPath(JavaVersion, rulesContext);
 
         var javaUrl = await GetJavaUrlAsync(cancellationToken);
-        var archivePath = Path.Combine(javaBinaryDir, "jre.lzma");
+
+        // Inherited versions must share a download path for the same runtime.
+        using var sha256 = SHA256.Create();
+        var pathBytes = Encoding.UTF8.GetBytes(Path.GetFullPath(javaBinaryDir));
+        var pathHash = BitConverter.ToString(sha256.ComputeHash(pathBytes)).Replace("-", "");
+        var archivePath = Path.Combine(Path.GetTempPath(), $"jre-{pathHash}.lzma");
+
         return new GameFile("jre.lzma")
         {
             Path = archivePath,

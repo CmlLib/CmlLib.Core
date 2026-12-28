@@ -56,16 +56,17 @@ public class LegacyJavaExtractionTests
             return Assert.Single(await extractor.Extract(path, null!, context, token));
         }
 
+        var first = await Plan("first");
+        var parent = await Plan("first");
+        var second = await Plan("second");
         try
         {
-            var first = await Plan("first");
-            var parent = await Plan("first");
-            var second = await Plan("second");
             Assert.Equal(first, parent, GameFilePathComparer.Default);
             Assert.NotEqual(first.Path, second.Path);
 
-            Directory.CreateDirectory(Path.GetDirectoryName(first.Path!)!);
-            Directory.CreateDirectory(Path.GetDirectoryName(second.Path!)!);
+            var temp = Path.TrimEndingDirectorySeparator(Path.GetTempPath());
+            Assert.Equal(temp, Path.GetDirectoryName(first.Path));
+            Assert.Equal(temp, Path.GetDirectoryName(second.Path));
             File.WriteAllBytes(first.Path!, Archive);
             File.WriteAllBytes(second.Path!, Archive);
             var cancelled = new CancellationToken(true);
@@ -81,6 +82,8 @@ public class LegacyJavaExtractionTests
         }
         finally
         {
+            File.Delete(first.Path!);
+            File.Delete(second.Path!);
             root.Delete(true);
         }
     }
