@@ -89,7 +89,13 @@ public class VersionMetadataSorter
 
     private int compareReleaseDate(IVersionMetadata v1, IVersionMetadata v2)
     {
-        var result = DateTimeOffset.Compare(v1.ReleaseTime, v2.ReleaseTime);
+        var first = v1.ReleaseTime;
+        var second = v2.ReleaseTime;
+        var result = DateTimeOffset.Compare(first, second);
+        if (option.NullReleaseDateSortOption == MVersionNullReleaseDateSortOption.AsLatest &&
+            (first == DateTimeOffset.MinValue || second == DateTimeOffset.MinValue))
+            result *= -1;
+
         if (!option.AscendingPropertyOrder)
             result *= -1;
         return result;

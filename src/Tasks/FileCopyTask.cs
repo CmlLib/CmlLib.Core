@@ -19,6 +19,7 @@ public class FileCopyTask : IUpdateTask
         cancellationToken.ThrowIfCancellationRequested();
 
         var desFile = new FileInfo(DestinationPath);
+        // This task runs on every download pass, so compare sizes to avoid hashing each file.
         if (!desFile.Exists || orgFile.Length != desFile.Length)
         {
             IOUtil.CreateParentDirectory(DestinationPath);

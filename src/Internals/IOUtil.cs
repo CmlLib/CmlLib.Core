@@ -9,6 +9,49 @@ internal static class IOUtil
             Directory.CreateDirectory(dirPath);
     }
 
+    public static async Task WriteAtomicallyAsync(string path, Stream source)
+    {
+        path = Path.GetFullPath(path);
+        CreateParentDirectory(path);
+
+        var temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
+        var file = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (file)
+            {
+                await source.CopyToAsync(file);
+            }
+
+            MoveOverwrite(temporaryPath, path);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(temporaryPath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Preserve the original write or move failure.
+            }
+
+            throw;
+        }
+    }
+
+    public static void MoveOverwrite(string source, string destination)
+    {
+        try
+        {
+            File.Move(source, destination);
+        }
+        catch (IOException) when (File.Exists(destination))
+        {
+            File.Replace(source, destination, null);
+        }
+    }
+
     public static string NormalizePath(string path)
     {
         return Path.GetFullPath(path)

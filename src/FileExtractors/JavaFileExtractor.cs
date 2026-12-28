@@ -63,7 +63,7 @@ public class JavaFileExtractor : IFileExtractor
             JavaVersion javaVersion,
             CancellationToken cancellationToken)
         {
-            var manifestUrl = await findManifestUrl(javaVersion);
+            var manifestUrl = await findManifestUrl(javaVersion, cancellationToken);
             if (string.IsNullOrEmpty(manifestUrl))
                 return Enumerable.Empty<GameFile>();
                 
@@ -72,10 +72,10 @@ public class JavaFileExtractor : IFileExtractor
             return extractFiles(installPath, files);
         }
 
-        private async ValueTask<string?> findManifestUrl(JavaVersion javaVersion)
+        private async ValueTask<string?> findManifestUrl(JavaVersion javaVersion, CancellationToken cancellationToken)
         {
             var osName = MinecraftJavaManifestResolver.GetOSNameForJava(_rulesContext.OS);
-            var manifests = await _manifestResolver.GetManifestsForOS(osName);
+            var manifests = await _manifestResolver.GetManifestsForOS(osName, cancellationToken);
             var manifestUrl = findManifestUrlFromMetadatas(manifests, javaVersion.Component);
 
             if (string.IsNullOrEmpty(manifestUrl) &&

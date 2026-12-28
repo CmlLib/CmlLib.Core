@@ -59,13 +59,13 @@ public class QuiltInstaller
 
     public async Task<Stream> GetProfileJson(string gameVersion, string loaderVersion)
     {
-        return await _httpClient.GetStreamAsync($"{DefaultApiServerHost}/v3/versions/loader/{gameVersion}/{loaderVersion}/profile/json");
+        return await _httpClient.GetStreamAsync($"{_host}/v3/versions/loader/{gameVersion}/{loaderVersion}/profile/json");
     }
 
     private IEnumerable<QuiltLoader> parseLoaders(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Array)
-            Enumerable.Empty<QuiltLoader>();
+            yield break;
 
         foreach (var item in root.EnumerateArray())
         {
@@ -84,25 +84,16 @@ public class QuiltInstaller
             throw new KeyNotFoundException("Cannot find any loader for " + gameVersion);
 
         var versionName = GetVersionName(gameVersion, loader.Version);
-        return await Install(gameVersion, loader.Version, installTo, versionName);
-    }
-
-    public async Task<string> Install(string gameVersion, MinecraftPath installTo, string versionName)
-    {
-        var loader = await GetFirstLoader(gameVersion);
-        if (string.IsNullOrEmpty(loader?.Version))
-            throw new KeyNotFoundException("Cannot find any loader for " + gameVersion);
-
-        return await Install(gameVersion, loader.Version, installTo, versionName);
+        return await installInternal(gameVersion, loader.Version, installTo, versionName);
     }
 
     public async Task<string> Install(string gameVersion, string loaderVersion, MinecraftPath installTo)
     {
         var versionName = GetVersionName(gameVersion, loaderVersion);
-        return await Install(gameVersion, loaderVersion, installTo, versionName);
+        return await installInternal(gameVersion, loaderVersion, installTo, versionName);
     }
 
-    public async Task<string> Install(string gameVersion, string loaderVersion, MinecraftPath installTo, string versionName)
+    private async Task<string> installInternal(string gameVersion, string loaderVersion, MinecraftPath installTo, string versionName)
     {
         using var profileStream = await GetProfileJson(gameVersion, loaderVersion);
         return await installProfile(profileStream, installTo, versionName);
@@ -111,9 +102,27 @@ public class QuiltInstaller
     private async Task<string> installProfile(Stream profileStream, MinecraftPath installTo, string versionName)
     {
         var versionJsonPath = installTo.GetVersionJsonPath(versionName);
-        IOUtil.CreateParentDirectory(versionJsonPath);
-        using var versionJsonFileStream = File.Create(versionJsonPath);
-        await profileStream.CopyToAsync(versionJsonFileStream);
+        await IOUtil.WriteAtomicallyAsync(versionJsonPath, profileStream);
         return versionName;
     }
+
+    #region Obsolete
+
+    [Obsolete("Custom names can cause profiles to share a native directory. Use Install without versionName.")]
+    public async Task<string> Install(string gameVersion, MinecraftPath installTo, string versionName)
+    {
+        var loader = await GetFirstLoader(gameVersion);
+        if (string.IsNullOrEmpty(loader?.Version))
+            throw new KeyNotFoundException("Cannot find any loader for " + gameVersion);
+
+        return await installInternal(gameVersion, loader.Version, installTo, versionName);
+    }
+
+    [Obsolete("Custom names can cause profiles to share a native directory. Use Install without versionName.")]
+    public Task<string> Install(string gameVersion, string loaderVersion, MinecraftPath installTo, string versionName)
+    {
+        return installInternal(gameVersion, loaderVersion, installTo, versionName);
+    }
+
+    #endregion
 }

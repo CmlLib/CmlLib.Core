@@ -8,12 +8,12 @@ public class ThreadLocalBenchmark
     public int IterationCount = 1000;
     public int AggregateCount = 10;
 
-    private ThreadLocal<long> smallThreadLocal1 = new(true);
-    private ThreadLocal<long> smallThreadLocal2 = new(true);
-
     [Benchmark]
     public long OneThreadLocal()
     {
+        using ThreadLocal<long> smallThreadLocal1 = new(true);
+        using ThreadLocal<long> smallThreadLocal2 = new(true);
+
         var threads = new List<Thread>();
         for (int i = 0; i < ThreadCount; i++)
         {
@@ -40,11 +40,11 @@ public class ThreadLocalBenchmark
         return result;
     }
 
-    private ThreadLocal<ByteProgress> bigThreadLocal = new(true);
-
     [Benchmark]
     public long TwoThreadLocal()
     {
+        using ThreadLocal<ByteProgress> bigThreadLocal = new(true);
+
         var threads = new List<Thread>();
         for (int i = 0; i < ThreadCount; i++)
         {

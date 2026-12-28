@@ -7,24 +7,26 @@ namespace CmlLib.Core.Benchmarks;
 
 public class RandomFileExtractor : IFileExtractor
 {
-    private readonly string _path;
+    private readonly string _parentPath;
+    private string? _runPath;
     private readonly int _fileCount;
     private readonly int _fileSize;
 
     public RandomFileExtractor(string path, int fileCount, int fileSize)
     {
-        _path = path;
+        _parentPath = Path.GetFullPath(path);
         _fileCount = fileCount;
         _fileSize = fileSize;
     }
 
     public void Setup()
     {
-        Directory.CreateDirectory(_path);
+        _runPath ??= Directory.CreateDirectory(
+            Path.Combine(_parentPath, Guid.NewGuid().ToString("N"))).FullName;
 
         for (int i = 0; i < _fileCount; i++)
         {
-            var dummyFilePath = Path.Combine(_path, i + ".dat");
+            var dummyFilePath = Path.Combine(_runPath, i + ".dat");
             using var fs = File.Create(dummyFilePath);
 
             var bufferSize = 1024 * 8;
@@ -42,11 +44,11 @@ public class RandomFileExtractor : IFileExtractor
 
     public void Cleanup()
     {
-        foreach (var file in Directory.GetFiles(_path))
-        {
-            File.Delete(file);
-        }
-        Directory.Delete(_path);
+        if (_runPath == null)
+            return;
+
+        Directory.Delete(_runPath, recursive: true);
+        _runPath = null;
     }
 
     public ValueTask<IEnumerable<GameFile>> Extract(MinecraftPath path, IVersion version, RulesEvaluatorContext rulesContext, CancellationToken cancellationToken)
@@ -57,7 +59,10 @@ public class RandomFileExtractor : IFileExtractor
 
     private IEnumerable<GameFile> extract()
     {
-        foreach (var filePath in Directory.GetFiles(_path))
+        if (_runPath == null)
+            throw new InvalidOperationException("Call Setup before extracting files.");
+
+        foreach (var filePath in Directory.GetFiles(_runPath))
         {
             var file = new GameFile(filePath)
             {

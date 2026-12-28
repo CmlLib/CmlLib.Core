@@ -86,29 +86,51 @@ public class MojangJsonVersionLoaderV2 : IVersionLoader
 
     private async Task<JsonVersionManifestModel?> getManifest(CancellationToken cancellationToken)
     {
-        using var stream = await getManifestStream(cancellationToken);
-        return await JsonSerializer.DeserializeAsync(stream, VersionJsonSerializerContext.Default.JsonVersionManifestModel, cancellationToken);
+        using var piped = await tryGetRemoteManifestStream(cancellationToken);
+        if (piped == null)
+        {
+            using var local = File.OpenRead(_localManifestPath);
+            return await parseManifest(local, cancellationToken);
+        }
+
+        return await parseManifest(piped, cancellationToken);
     }
 
-    private async Task<Stream> getManifestStream(CancellationToken cancellationToken)
+    private async Task<PipedStream?> tryGetRemoteManifestStream(CancellationToken cancellationToken)
     {
         try
         {
-            // do not dispose res and resStream here! it will be returned as PipedStream
-            var res = await _httpClient.GetAsync(_endpoint, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            return await getManifestStream(cancellationToken);
+        }
+        catch (HttpRequestException) when (UseLocalManifestWhenError)
+        {
+            return null;
+        }
+    }
+
+    private static ValueTask<JsonVersionManifestModel?> parseManifest(
+        Stream stream, CancellationToken cancellationToken)
+    {
+        return JsonSerializer.DeserializeAsync(
+            stream, VersionJsonSerializerContext.Default.JsonVersionManifestModel, cancellationToken);
+    }
+
+    private async Task<PipedStream> getManifestStream(CancellationToken cancellationToken)
+    {
+        var res = await _httpClient.GetAsync(_endpoint, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        try
+        {
             res.EnsureSuccessStatusCode();
-            var resStream = await res.Content.ReadAsStreamAsync();
+            var resStream = await res.Content.ReadAsStreamAsync(cancellationToken);
 
             IOUtil.CreateParentDirectory(_localManifestPath);
             var saveTo = File.Create(_localManifestPath);
             return new PipedStream(resStream, saveTo, writeToEndOnClose: true);
         }
-        catch (HttpRequestException)
+        catch
         {
-            if (!UseLocalManifestWhenError)
-                throw;
-
-            return File.OpenRead(_localManifestPath);
+            res.Dispose();
+            throw;
         }
     }
 }

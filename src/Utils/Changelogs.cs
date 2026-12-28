@@ -8,8 +8,7 @@ public class Changelogs
 {
     private static readonly string PatchNotesUrl = "https://launchercontent.mojang.com/javaPatchNotes.json";
 
-    // The urls below will only be retrieved if the version is not found in 'PatchNotesUrl'
-    // Versions that exist in 'PatchNotesUrl' do not need to be added the list below
+    // Use the alternate URL when the feed has no body for the requested version.
     private static readonly Dictionary<string, string> AltUrls = new Dictionary<string, string>
     {
         { "1.14.2", "https://feedback.minecraft.net/hc/en-us/articles/360028919851-Minecraft-Java-Edition-1-14-2" },
@@ -75,7 +74,7 @@ public class Changelogs
 
     public async Task<string?> GetChangelogHtml(string version)
     {
-        if (versions.TryGetValue(version, out string? body))
+        if (versions.TryGetValue(version, out string? body) && body != null)
             return body;
         if (AltUrls.TryGetValue(version, out string? url))
             return await GetChangelogFromUrl(url).ConfigureAwait(false);

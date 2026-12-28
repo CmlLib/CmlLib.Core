@@ -5,6 +5,8 @@ internal class PipedStream : Stream, IDisposable
     private readonly Stream _source;
     private readonly Stream _writer;
     private readonly bool _writeToEndOnClose;
+    private bool _reachedEnd;
+    private bool _disposed;
 
     public PipedStream(Stream source, Stream writer, bool writeToEndOnClose)
     {
@@ -32,7 +34,27 @@ internal class PipedStream : Stream, IDisposable
     public override int Read(byte[] buffer, int offset, int count)
     {
         var read = _source.Read(buffer, offset, count);
-        _writer.Write(buffer, offset, read);
+        if (read > 0)
+            _writer.Write(buffer, offset, read);
+        else if (count > 0)
+            _reachedEnd = true;
+        return read;
+    }
+
+    public override async Task<int> ReadAsync(
+        byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        var read = await _source.ReadAsync(buffer, offset, count, cancellationToken);
+        if (read > 0)
+        {
+            // Once read, these bytes cannot be recovered by the final copy.
+            var writeToken = cancellationToken;
+            if (_writeToEndOnClose)
+                writeToken = CancellationToken.None;
+            await _writer.WriteAsync(buffer, offset, read, writeToken);
+        }
+        else if (count > 0)
+            _reachedEnd = true;
         return read;
     }
 
@@ -53,15 +75,13 @@ internal class PipedStream : Stream, IDisposable
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_disposed)
         {
-            if (_writeToEndOnClose)
-            {
-                _source.CopyTo(_writer);
-            }
-
-            _source.Dispose();
-            _writer.Dispose();
+            _disposed = true;
+            using var writer = _writer;
+            using var source = _source;
+            if (_writeToEndOnClose && !_reachedEnd)
+                source.CopyTo(writer);
         }
         base.Dispose(disposing);
     }
