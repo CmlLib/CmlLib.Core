@@ -41,7 +41,9 @@ public class RulesEvaluator : IRulesEvaluator
                 RegexOptions.None, 
                 TimeSpan.FromMilliseconds(100));
 
-        return isNameMatched && isArchMatched && isVersionMatched;
+        bool isVersionRangeMatched = rule.OS?.VersionRange?.Contains(context.OS?.Version) ?? true;
+
+        return isNameMatched && isArchMatched && isVersionMatched && isVersionRangeMatched;
     }
 
     private string? getArchForRule(string? arch)
