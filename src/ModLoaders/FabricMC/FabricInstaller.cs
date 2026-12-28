@@ -93,6 +93,21 @@ public class FabricInstaller
         return await installInternal(gameVersion, loaderVersion, installTo, versionName);
     }
 
+    private async Task<string> installInternal(string gameVersion, string loaderVersion, MinecraftPath installTo, string versionName)
+    {
+        using var profileStream = await GetProfileJson(gameVersion, loaderVersion);
+        return await installProfile(profileStream, installTo, versionName);
+    }
+
+    private async Task<string> installProfile(Stream profileStream, MinecraftPath installTo, string versionName)
+    {
+        var versionJsonPath = installTo.GetVersionJsonPath(versionName);
+        IOUtil.CreateParentDirectory(versionJsonPath);
+        using var versionJsonFileStream = File.Create(versionJsonPath);
+        await profileStream.CopyToAsync(versionJsonFileStream);
+        return versionName;
+    }
+
     #region Obsolete
 
     [Obsolete("Custom names can cause profiles to share a native directory. Use Install without versionName.")]
@@ -112,19 +127,4 @@ public class FabricInstaller
     }
 
     #endregion
-
-    private async Task<string> installInternal(string gameVersion, string loaderVersion, MinecraftPath installTo, string versionName)
-    {
-        using var profileStream = await GetProfileJson(gameVersion, loaderVersion);
-        return await installProfile(profileStream, installTo, versionName);
-    }
-
-    private async Task<string> installProfile(Stream profileStream, MinecraftPath installTo, string versionName)
-    {
-        var versionJsonPath = installTo.GetVersionJsonPath(versionName);
-        IOUtil.CreateParentDirectory(versionJsonPath);
-        using var versionJsonFileStream = File.Create(versionJsonPath);
-        await profileStream.CopyToAsync(versionJsonFileStream);
-        return versionName;
-    }
 }
