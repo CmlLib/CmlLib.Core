@@ -43,11 +43,22 @@ public class AssetFileExtractor : IFileExtractor
             return null;
 
         var indexFilePath = path.GetIndexFilePath(assets.Id);
-        if (IOUtil.CheckFileValidation(indexFilePath, assets.Sha1))
+        // ID-only profiles have no digest to verify the cache and no URL to refresh it.
+        var idOnly = string.IsNullOrEmpty(assets.Sha1) && string.IsNullOrEmpty(assets.Url);
+        if ((idOnly && File.Exists(indexFilePath)) ||
+            IOUtil.CheckFileValidation(indexFilePath, assets.Sha1))
         {
             using var local = File.OpenRead(indexFilePath);
-            var localJson = await JsonDocument.ParseAsync(local, cancellationToken: cancellationToken);
-            return new JsonAssetIndex(assets.Id, localJson);
+            try
+            {
+                var localJson = await JsonDocument.ParseAsync(local, cancellationToken: cancellationToken);
+                return new JsonAssetIndex(assets.Id, localJson);
+            }
+            catch (JsonException) when (idOnly)
+            {
+                // Skip invalid cached JSON so installation can continue with any parent version.
+                return null;
+            }
         }
 
         if (string.IsNullOrEmpty(assets.Url))
