@@ -54,7 +54,11 @@ internal static class HttpClientDownloadHelper
             return;
         }
         
-        var bufferSize = (contentLength == -1 || contentLength > DefaultDownloadBufferLength)
+        // An unknown total (no Content-Length and no metadata size, so contentLength is
+        // 0 or negative) must still copy the body to EOF: using it as the buffer length
+        // made the first read return 0, which looked like EOF and silently wrote an
+        // empty file (issue #229).
+        var bufferSize = (contentLength <= 0 || contentLength > DefaultDownloadBufferLength)
             ? DefaultDownloadBufferLength
             : contentLength;
         var copyBuffer = new byte[bufferSize];
